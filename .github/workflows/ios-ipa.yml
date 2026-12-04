@@ -34,7 +34,7 @@ jobs:
 
       - name: Generate Xcode project
         run: |
-          ./devtools/create_project/xcode/build/Release/create_project . --xcode --enable-all-engines \
+          ./devtools/create_project/xcode/build/Release/create_project . --xcode --disable-all-engines --enable-engine=mtropolis \
             --ios --use-xcframework --enable-faad --enable-gif --enable-mikmod --enable-vpx \
             --enable-mpc --enable-a52 --disable-taskbar --disable-tts
 
