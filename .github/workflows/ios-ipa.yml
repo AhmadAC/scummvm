@@ -1,0 +1,62 @@
+name: iOS IPA
+
+on:
+  workflow_dispatch:
+  push:
+    paths:
+      - .github/workflows/ios-ipa.yml
+      - engines/mtropolis/**
+
+permissions:
+  contents: read
+
+jobs:
+  ipa:
+    name: Build unsigned IPA
+    runs-on: macos-15-intel
+    timeout-minutes: 350
+    defaults:
+      run:
+        shell: bash
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Download iOS libraries
+        run: |
+          curl -fL -o libs.zip https://downloads.scummvm.org/frs/build/scummvm-ios7-libs-v4.zip
+          unzip -q libs.zip
+
+      - name: Build create_project
+        run: |
+          cd devtools/create_project/xcode
+          xcodebuild
+
+      - name: Generate Xcode project
+        run: |
+          ./devtools/create_project/xcode/build/Release/create_project . --xcode --enable-all-engines \
+            --ios --use-xcframework --enable-faad --enable-gif --enable-mikmod --enable-vpx \
+            --enable-mpc --enable-a52 --disable-taskbar --disable-tts
+
+      - name: Build app for iPhone
+        run: |
+          xcodebuild build -project scummvm.xcodeproj -scheme ScummVM-iOS \
+            -configuration Release -sdk iphoneos -destination 'generic/platform=iOS' \
+            -derivedDataPath "$PWD/DerivedData" \
+            ARCHS=arm64 CODE_SIGN_IDENTITY="" CODE_SIGNING_REQUIRED=NO CODE_SIGNING_ALLOWED=NO \
+            | awk '$1 !~ /^(export|cd|clang\+\+)/'
+
+      - name: Package IPA
+        run: |
+          APP=$(find DerivedData/Build/Products/Release-iphoneos -maxdepth 1 -name '*.app' | head -n 1)
+          test -n "$APP"
+          mkdir Payload
+          cp -R "$APP" Payload/
+          zip -qry ScummVM.ipa Payload
+
+      - name: Upload IPA
+        uses: actions/upload-artifact@v4
+        with:
+          name: ScummVM-ipa
+          path: ScummVM.ipa
+          if-no-files-found: error
