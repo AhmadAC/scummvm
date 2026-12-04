@@ -2712,8 +2712,6 @@ void findWindowsMainSegment(Common::Archive &fs, const BootScriptContext &bootSc
 	if (bootScriptContext.getMainSegmentFileOverride().empty()) {
 		fs.listMembers(allFiles);
 
-		const Common::Path copyingPath("workspace/LICENSES/COPYING.MPL");
-
 		for (const Common::ArchiveMemberPtr &archiveMember : allFiles) {
 			Common::String fileName = archiveMember->getFileName();
 
@@ -2723,8 +2721,9 @@ void findWindowsMainSegment(Common::Archive &fs, const BootScriptContext &bootSc
 
 			for (const char *suffix : mainSegmentSuffixes) {
 				if (fileName.hasSuffixIgnoreCase(suffix)) {
-					// Ignore LICENSES/COPYING.MPL from the ScummVM source tree
-					if (archiveMember->getPathInArchive() != copyingPath) {
+					// Ignore the Mozilla Public License text shipped with ScummVM. It is in
+					// LICENSES/ in the source tree, but at the top level of the iOS app.
+					if (!fileName.equalsIgnoreCase("COPYING.MPL")) {
 						filteredFiles.push_back(archiveMember);
 						debug(4, "Identified possible main segment file %s", archiveMember->getPathInArchive().toString(fs.getPathSeparator()).c_str());
 						break;
