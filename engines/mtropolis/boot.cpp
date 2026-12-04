@@ -2660,6 +2660,49 @@ void findMacPlayer(Common::Archive &fs, Common::Path &resolvedPath, PlayerType &
 	resolvedPlayerType = bestPlayerType;
 }
 
+// Drops extra copies of the same main segment (same name and size, e.g. a disc copied
+// twice into the game folder), keeping the one closest to the game's root folder.
+// If several different candidates remain, fails and names them on screen.
+static void requireSingleMainSegment(Common::Archive &fs, Common::ArchiveMemberList &files) {
+	Common::ArchiveMemberList unique;
+
+	for (const Common::ArchiveMemberPtr &candidate : files) {
+		Common::ScopedPtr<Common::SeekableReadStream> candidateStream(candidate->createReadStream());
+		bool isDuplicate = false;
+
+		for (Common::ArchiveMemberPtr &kept : unique) {
+			if (!kept->getFileName().equalsIgnoreCase(candidate->getFileName()))
+				continue;
+
+			Common::ScopedPtr<Common::SeekableReadStream> keptStream(kept->createReadStream());
+			if (!candidateStream || !keptStream || candidateStream->size() != keptStream->size())
+				continue;
+
+			if (candidate->getPathInArchive().splitComponents().size() < kept->getPathInArchive().splitComponents().size())
+				kept = candidate;
+
+			isDuplicate = true;
+			break;
+		}
+
+		if (!isDuplicate)
+			unique.push_back(candidate);
+	}
+
+	files = unique;
+
+	if (files.size() > 1) {
+		Common::String names;
+		for (const Common::ArchiveMemberPtr &archiveMember : files) {
+			Common::String path = archiveMember->getPathInArchive().toString(fs.getPathSeparator());
+			warning("Possible main segment file: '%s'", path.c_str());
+			names += "\n" + path;
+		}
+
+		error("Found multiple main segment files:%s", names.c_str());
+	}
+}
+
 void findWindowsMainSegment(Common::Archive &fs, const BootScriptContext &bootScriptContext, Common::Path &resolvedPath, bool &resolvedIsV2) {
 	Common::ArchiveMemberList allFiles;
 	Common::ArchiveMemberList filteredFiles;
@@ -2673,6 +2716,10 @@ void findWindowsMainSegment(Common::Archive &fs, const BootScriptContext &bootSc
 
 		for (const Common::ArchiveMemberPtr &archiveMember : allFiles) {
 			Common::String fileName = archiveMember->getFileName();
+
+			// Ignore macOS "._" metadata files left behind by copying from a Mac
+			if (fileName.hasPrefix("._"))
+				continue;
 
 			for (const char *suffix : mainSegmentSuffixes) {
 				if (fileName.hasSuffixIgnoreCase(suffix)) {
@@ -2715,12 +2762,7 @@ void findWindowsMainSegment(Common::Archive &fs, const BootScriptContext &bootSc
 	if (filteredFiles.size() == 0)
 		error("Couldn't find any main segment files");
 
-	if (filteredFiles.size() != 1) {
-		for (const Common::ArchiveMemberPtr &archiveMember : filteredFiles)
-			warning("Possible main segment file: '%s'", archiveMember->getPathInArchive().toString(fs.getPathSeparator()).c_str());
-
-		error("Found multiple main segment files");
-	}
+	requireSingleMainSegment(fs, filteredFiles);
 
 	resolvedPath = filteredFiles.front()->getPathInArchive();
 	resolvedIsV2 = !filteredFiles.front()->getFileName().hasSuffixIgnoreCase(".mpl");
@@ -2871,12 +2913,7 @@ void findMacMainSegment(Common::Archive &fs, Common::Path &resolvedPath, bool &r
 	if (filteredFiles.size() == 0)
 		error("Couldn't find any main segment files");
 
-	if (filteredFiles.size() != 1) {
-		for (const Common::ArchiveMemberPtr &archiveMember : filteredFiles)
-			warning("Possible main segment file: '%s'", archiveMember->getPathInArchive().toString(fs.getPathSeparator()).c_str());
-
-		error("Found multiple main segment files");
-	}
+	requireSingleMainSegment(fs, filteredFiles);
 
 	resolvedPath = filteredFiles.front()->getPathInArchive();
 	resolvedIsV2 = isV2;
