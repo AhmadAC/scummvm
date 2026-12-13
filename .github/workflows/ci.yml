@@ -1,4 +1,4 @@
-name: Mobile Builds
+name: Android Build
 
 on:
   push:
@@ -9,7 +9,6 @@ env:
   NDK_VERSION: "27.2.12479018"
   PLATFORM: "android-35"
   BUILD_TOOLS: "35.0.0"
-  IOS_LIBS_URL: "https://downloads.scummvm.org/frs/build/scummvm-ios7-libs-v3.zip"
 
 jobs:
   android:
@@ -43,33 +42,50 @@ jobs:
             "platforms;${PLATFORM}" \
             "build-tools;${BUILD_TOOLS}" \
             "ndk;${NDK_VERSION}"
+
+          NDK_ROOT="${SDK_ROOT}/ndk/${NDK_VERSION}"
+          TOOLCHAIN="${NDK_ROOT}/toolchains/llvm/prebuilt/linux-x86_64"
+          BTOOLS="${SDK_ROOT}/build-tools/${BUILD_TOOLS}"
+
           echo "ANDROID_HOME=${SDK_ROOT}" >> "$GITHUB_ENV"
           echo "ANDROID_SDK_ROOT=${SDK_ROOT}" >> "$GITHUB_ENV"
-          echo "ANDROID_NDK_ROOT=${SDK_ROOT}/ndk/${NDK_VERSION}" >> "$GITHUB_ENV"
-          echo "ANDROID_NDK_HOME=${SDK_ROOT}/ndk/${NDK_VERSION}" >> "$GITHUB_ENV"
-          echo "ANDROID_NDK=${SDK_ROOT}/ndk/${NDK_VERSION}" >> "$GITHUB_ENV"
+          echo "ANDROID_NDK_ROOT=${NDK_ROOT}" >> "$GITHUB_ENV"
+          echo "ANDROID_NDK_HOME=${NDK_ROOT}" >> "$GITHUB_ENV"
+          echo "ANDROID_NDK=${NDK_ROOT}" >> "$GITHUB_ENV"
+          echo "ANDROID_TOOLCHAIN=${TOOLCHAIN}" >> "$GITHUB_ENV"
+          echo "ANDROID_SDK_BTOOLS=${BTOOLS}" >> "$GITHUB_ENV"
+          echo "ANDROID_SDK_BTOOLS_VERSION=${BUILD_TOOLS}" >> "$GITHUB_ENV"
+          echo "HOST_TAG=linux-x86_64" >> "$GITHUB_ENV"
+          echo "LC_ALL=C" >> "$GITHUB_ENV"
+
+          echo "${TOOLCHAIN}/bin" >> "$GITHUB_PATH"
+          echo "${NDK_ROOT}" >> "$GITHUB_PATH"
+          echo "${BTOOLS}" >> "$GITHUB_PATH"
+          echo "${SDK_ROOT}/platform-tools" >> "$GITHUB_PATH"
 
       - name: Install build dependencies
         run: |
           sudo apt-get update
-          sudo apt-get install -y make m4 nasm pkg-config zip unzip ccache
-
-      - name: Cache ccache
-        uses: actions/cache@v4
-        with:
-          path: ~/.cache/ccache
-          key: ccache-android-${{ github.sha }}
-          restore-keys: |
-            ccache-android-
+          sudo apt-get install -y make m4 nasm pkg-config zip unzip
 
       - name: Configure
         run: |
+          set -o pipefail
           mkdir -p build-android
           cd build-android
           ../configure \
             --host=android-arm64-v8a \
-            --enable-verbose-build \
-            --enable-ccache
+            --enable-verbose-build 2>&1 | tee configure-output.txt
+
+      - name: Show configure diagnostics on failure
+        if: failure()
+        run: |
+          echo "===== configure-output.txt (last 80 lines) ====="
+          tail -n 80 build-android/configure-output.txt || true
+          echo "===== config.log (last 120 lines) ====="
+          tail -n 120 build-android/config.log || true
+          echo "===== Environment ====="
+          env | grep -E 'ANDROID|NDK|HOST_TAG|JAVA_HOME' || true
 
       - name: Build APK
         run: |
@@ -91,89 +107,5 @@ jobs:
         with:
           name: ScummVM-android-arm64
           path: ${{ steps.apk.outputs.path }}
-          if-no-files-found: error
-          retention-days: 30
-
-  ios:
-    name: iOS (unsigned IPA)
-    runs-on: macos-latest
-    timeout-minutes: 120
-
-    steps:
-      - name: Checkout
-        uses: actions/checkout@v4
-
-      - name: Show Xcode version
-        run: xcodebuild -version
-
-      - name: Build create_project
-        run: |
-          cd devtools/create_project/xcode
-          xcodebuild
-          ls build/Release
-
-      - name: Generate Xcode project
-        run: |
-          mkdir -p build-ios
-          cd build-ios
-          ../devtools/create_project/xcode/build/Release/create_project .. \
-            --xcode \
-            --enable-all-engines \
-            --disable-nasm \
-            --disable-opengl \
-            --disable-theora \
-            --disable-taskbar \
-            --disable-tts \
-            --disable-fribidi
-          ls
-
-      - name: Download iOS libraries
-        run: |
-          cd build-ios
-          curl -L -o libs.zip "${IOS_LIBS_URL}"
-          unzip -q libs.zip
-          ls
-          # The frameworks folder must sit at the root of the build directory.
-          if [ ! -d frameworks ]; then
-            FOUND="$(find . -maxdepth 3 -type d -name frameworks | head -n 1)"
-            if [ -n "$FOUND" ]; then
-              mv "$FOUND" ./frameworks
-            fi
-          fi
-          ls frameworks
-
-      - name: Build for iOS (no code signing)
-        run: |
-          cd build-ios
-          xcodebuild build \
-            -project scummvm.xcodeproj \
-            -scheme ScummVM-iOS \
-            -configuration Release \
-            -sdk iphoneos \
-            -derivedDataPath DerivedData \
-            CODE_SIGN_IDENTITY="" \
-            CODE_SIGNING_REQUIRED=NO \
-            CODE_SIGNING_ALLOWED=NO
-
-      - name: Package unsigned IPA
-        id: ipa
-        run: |
-          APP="$(find build-ios/DerivedData/Build/Products -maxdepth 2 -name '*.app' -type d | head -n 1)"
-          if [ -z "$APP" ]; then
-            echo "No .app produced" >&2
-            exit 1
-          fi
-          echo "Found app: $APP"
-          rm -rf Payload
-          mkdir Payload
-          cp -R "$APP" Payload/
-          zip -qry ScummVM-unsigned.ipa Payload
-          echo "path=ScummVM-unsigned.ipa" >> "$GITHUB_OUTPUT"
-
-      - name: Upload IPA
-        uses: actions/upload-artifact@v4
-        with:
-          name: ScummVM-ios-unsigned
-          path: ${{ steps.ipa.outputs.path }}
           if-no-files-found: error
           retention-days: 30
