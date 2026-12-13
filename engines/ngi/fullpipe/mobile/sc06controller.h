@@ -33,7 +33,7 @@ namespace NGI {
 class PictureObject;
 struct BehaviorMove;
 
-/** CSc06Controller: the arcade of scene 6 (scene logic only if controllerRunsSceneLogic()) */
+/** CSc06Controller: the arcade of scene 6 */
 class Sc06Controller : public FPController {
 public:
 	explicit Sc06Controller(int sceneId);
@@ -45,6 +45,7 @@ public:
 	void checkTutorial() override;
 	void onRemoveCopies() override;
 	void onSceneInit() override;
+	bool controllerRunsSceneLogic() const override { return true; }
 	void onShow() override;
 	void onHide() override;
 	void onKeyUp(uint32 key) override;
@@ -82,6 +83,8 @@ public:
 	void readSettingsXml();
 
 private:
+	friend struct XmlCheck;
+
 	/** +216: the next tutorial of the scene */
 	Common::String _tutorial;
 	int _numDrops = 15; // +220: balls that fall out of the pipe in a game (sc_6_settings.xml)

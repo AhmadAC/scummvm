@@ -24,6 +24,7 @@
 #include "common/random.h"
 #include "common/textconsole.h"
 
+#include "engines/achievements.h"
 #include "engines/metaengine.h"
 
 #include "image/png.h"
@@ -96,7 +97,8 @@ static const RecordKindNames kRecordKindNames[kNumRecordTypes] = {
 	{ "CheckBox", "ND.CheckBox" },
 	{ "Slider", "ND.Slider" },
 	{ "OverlayCombiner", "ND.OverlayCombiner" },
-	{ "Flashlight", "ND.FlashlightAR" }
+	{ "Flashlight", "ND.FlashlightAR" },
+	{ "Achievement", "Steam.Achievement" }
 };
 
 const char *getRecordKindName(RecordType type) {
@@ -183,6 +185,8 @@ Record *makeRecord(RecordType type, SceneContext &context) {
 		return new TransformerRecord(context);
 	case kRecordTimer:
 		return new TimerRecord(context);
+	case kRecordAchievement:
+		return new AchievementRecord(context);
 	default:
 		return nullptr;
 	}
@@ -268,18 +272,22 @@ void RecordGraphic::setScriptZ(double z, const SceneContext &context, uint32 rec
 		g_nancy->_graphics->reorderObject(this);
 	}
 
-	setLayer(getScriptLayer(context.getZOffset()));
+	placeAmongRecords(*this, z, context.getZOffset());
+	setViewTransform(context.getViewTransform());
+}
+
+void RecordGraphic::placeAmongRecords(RenderObject &object, double z, int32 zOffset) {
+	object.setLayer(getScriptLayer(zOffset));
 	// The games sort the records by their z as a double. Dossier2 scene 3500 puts
 	// the fish at 1e-10, under the floor at 1e-5. Nancy26 gives each record a z
 	// order of its own from that sort, by its rank, so it doesn't need this.
 	if (hasStreamLayers()) {
-		setExactZ(z);
+		object.setExactZ(z);
 	} else if (g_nancy->getGameType() < kGameTypeNancy26) {
-		setExactZ(z + context.getZOffset());
+		object.setExactZ(z + zOffset);
 	}
 
-	setZOrder(getScriptZOrder(z, context.getZOffset()));
-	setViewTransform(context.getViewTransform());
+	object.setZOrder(getScriptZOrder(z, zOffset));
 }
 
 Common::Rect getTransformedDest(const ScriptRect &dest, const ScriptMatrix &transform, int width, int height) {
@@ -1162,6 +1170,20 @@ OverrideRecord::~OverrideRecord() {
 	delete _canvas;
 }
 
+// OnSave(this, saveName), with nil for no name. Nancy21's ScriptingShortcuts_SC
+// writes down the puzzle scene being saved, so that loading it doesn't count
+// the puzzle twice.
+void OverrideRecord::onSave(const Common::String &saveName) {
+	lua_State *L = getLua();
+	if (saveName.empty()) {
+		lua_pushnil(L);
+	} else {
+		lua_pushstring(L, saveName.c_str());
+	}
+
+	callFunction("OnSave", 1);
+}
+
 bool OverrideRecord::setMessagingName(const Common::String &name, bool takeOver) {
 	if (name.equalsIgnoreCase(_messagingName) && !name.empty()) {
 		return true;
@@ -1526,8 +1548,11 @@ void OverlayRecord::readTable(int tableIndex) {
 	Common::String treeName;
 	readField(L, tableIndex, "tree", treeName);
 
+	// A missing camera picture leaves the overlay empty until the script picks
+	// one: the credits of Nancy21 (scene s6410) start with a name that isn't one
 	Common::Rect defaultDest;
-	if (!loadCachedImage(imageName, treeName, _cachedImage, _image, &defaultDest)) {
+	if (!loadCachedImage(imageName, treeName, _cachedImage, _image, &defaultDest) &&
+			!treeName.equalsIgnoreCase(kPictureTreeName)) {
 		luaL_error(L, "Could not load overlay %s", imageName.c_str());
 	}
 
@@ -2259,23 +2284,8 @@ void AnimOverlayRecord::readTable(int tableIndex) {
 		luaL_error(L, "AnimOverlays must have a sources field");
 	}
 
-	luaL_checktype(L, -1, LUA_TTABLE);
-	for (int i = 1; ; ++i) {
-		lua_rawgeti(L, -1, i);
-		if (lua_isnil(L, -1)) {
-			lua_pop(L, 1);
-			break;
-		}
-
-		_sources.push_back(checkRect(L, -1));
-		lua_pop(L, 1);
-	}
-
+	readSources(-1);
 	lua_pop(L, 1);
-
-	if (_sources.empty()) {
-		luaL_error(L, "Field sources must be a table with Rects in it");
-	}
 
 	Common::String imageName;
 	if (!readField(L, tableIndex, "ovl", imageName)) {
@@ -2295,6 +2305,29 @@ void AnimOverlayRecord::readTable(int tableIndex) {
 	setFrame(getFirstFrame());
 	onZChanged();
 	_graphic.registerGraphics();
+}
+
+void AnimOverlayRecord::readSources(int index) {
+	lua_State *L = getLua();
+
+	luaL_checktype(L, index, LUA_TTABLE);
+	index = absoluteIndex(L, index);
+
+	_sources.clear();
+	for (int i = 1; ; ++i) {
+		lua_rawgeti(L, index, i);
+		if (lua_isnil(L, -1)) {
+			lua_pop(L, 1);
+			break;
+		}
+
+		_sources.push_back(checkRect(L, -1));
+		lua_pop(L, 1);
+	}
+
+	if (_sources.empty()) {
+		luaL_error(L, "Field sources must be a table with Rects in it");
+	}
 }
 
 void AnimOverlayRecord::setFrame(int frame) {
@@ -2347,9 +2380,18 @@ void AnimOverlayRecord::updateEndTime() {
 	_endTime = getContext().getTime() + (_isHeld ? 0.0 : getNumSteps() * (1.0 - _progress) / _framesPerSecond);
 }
 
+// Nancy19 and Dossier1 start over from the first frame. Nancy20 goes on from
+// the frame it shows, which the scripts can set before it runs: the photo
+// counter of Nancy21's cell phone camera, a paused AnimOverlay per digit.
 void AnimOverlayRecord::runOnce() {
 	_numLoopsDone = 0;
-	beginLoop();
+	if (g_nancy->getGameType() < kGameTypeNancy20) {
+		beginLoop();
+		return;
+	}
+
+	updateProgress();
+	updateEndTime();
 }
 
 void AnimOverlayRecord::run(double sceneTime, double elapsedTime) {
@@ -2431,6 +2473,13 @@ bool AnimOverlayRecord::getField(const Common::String &key) {
 
 	if (key == "onScreen") {
 		pushRect(L, _dest);
+	} else if (key == "sources") {
+		// A copy of the frames: Nancy20's coconut toss turns them around
+		lua_createtable(L, _sources.size(), 0);
+		for (uint i = 0; i < _sources.size(); ++i) {
+			pushRect(L, _sources[i]);
+			lua_rawseti(L, -2, i + 1);
+		}
 	} else if (key == "Play") {
 		lua_pushcfunction(L, animOverlayPlay);
 	} else if (key == "Pause") {
@@ -2478,6 +2527,21 @@ bool AnimOverlayRecord::setField(const Common::String &key) {
 			_modColor = modColor;
 			applyFrame();
 		}
+	} else if (key == "sources") {
+		// Other frames, which go on from where the old ones were: the sheep of
+		// Nancy19 scene 3199 turn by taking the frames of their new direction
+		readSources(3);
+		const int numSources = _sources.size();
+		if (_firstFrame > 0) {
+			_firstFrame = MIN(_firstFrame, numSources);
+		}
+
+		if (_lastFrame > 0) {
+			_lastFrame = CLIP(_lastFrame, getFirstFrame(), numSources);
+		}
+
+		setFrame(CLIP(_frame, getFirstFrame(), getLastFrame()));
+		updateProgress();
 	} else if (key == "pauseOnLastFrame") {
 		_pausesOnLastFrame = lua_toboolean(L, 3) != 0;
 	} else if (key == "visible") {
@@ -2759,13 +2823,7 @@ void SoundRecord::run(double sceneTime, double elapsedTime) {
 	const bool hasPlayedThrough = _endTime <= sceneTime && !(_isLooping && g_nancy->getGameType() >= kGameTypeNancyDossier2);
 
 	if (hasPlayedThrough || _wasPreempted) {
-		// The caption goes with the sound, unless another one has replaced it
-		UI::NDUI::Manager *ui = NancySceneState.getNDUI();
-		if (!_caption.empty() && ui && ui->getCaption() == _caption) {
-			ui->setCaption(Common::String());
-		}
-
-		_caption.clear();
+		clearCaption();
 #ifdef ENABLE_NANCY_V5
 		if (_hasSentCaption) {
 			sendCaption(false);
@@ -2777,11 +2835,28 @@ void SoundRecord::run(double sceneTime, double elapsedTime) {
 }
 
 bool SoundRecord::prepareReset() {
+	clearCaption();
 	_endTime = 0.0;
 	_wasPreempted = false;
 	_isPlaying = false;
 	pickVariation();
 	return true;
+}
+
+// The caption also goes when the record is reset, or taken down with its scene,
+// even if the record isn't active anymore: the ring of a call from Nancy21's cell
+// phone stops when the call starts
+void SoundRecord::onDie() {
+	clearCaption();
+}
+
+void SoundRecord::clearCaption() {
+	UI::NDUI::Manager *ui = NancySceneState.getNDUI();
+	if (!_caption.empty() && ui && ui->getCaption() == _caption) {
+		ui->setCaption(Common::String());
+	}
+
+	_caption.clear();
 }
 
 // Scripts hand a record other sounds, or move it to another channel, and then
@@ -3161,6 +3236,8 @@ bool TextRecord::setField(const Common::String &key) {
 		applyDest();
 	} else if (key == "text") {
 		setText(luaL_checkstring(L, 3));
+	} else if (key == "useAutotext") {
+		_usesAutotext = lua_toboolean(L, 3) != 0;
 	} else if (key == "yOffset") {
 		_yOffset = -luaL_checknumber(L, 3);
 		_isDirty = true;
@@ -3528,13 +3605,11 @@ bool MovieRecord::getField(const Common::String &key) {
 	} else if (key == "Pause") {
 		lua_pushcfunction(L, moviePause);
 	} else if (key == "paused") {
-		// Up to Nancy20, a movie that hasn't started yet isn't paused: Dossier1
-		// scene 3010 shows its pillars until a light movie stops on its last frame
-		if (g_nancy->getGameType() < kGameTypeNancyDossier2) {
-			lua_pushboolean(L, _isPaused || _hasCalledOnPause);
-		} else {
-			lua_pushboolean(L, _isPaused || !_player.isRangePlaying());
-		}
+		// A movie that hasn't started yet isn't paused: Dossier1 scene 3010
+		// shows its pillars until a light movie stops on its last frame, and
+		// the logos of Nancy21 scene 0 fade out only once the Her Interactive
+		// logo stops on its last frame
+		lua_pushboolean(L, _isPaused || _hasCalledOnPause);
 	} else if (key == "pauseOnLastFrame") {
 		lua_pushboolean(L, _pausesOnLastFrame);
 	} else if (key == "visible") {
@@ -3601,6 +3676,32 @@ bool MovieRecord::setField(const Common::String &key) {
 	}
 
 	return true;
+}
+
+void AchievementRecord::readTable(int tableIndex) {
+	lua_State *L = getLua();
+	readField(L, tableIndex, "id", _id);
+	readField(L, tableIndex, "clear", _isCleared);
+
+	if (_id.empty()) {
+		luaL_error(L, "STEAM: An Achievement must have an Id field");
+	}
+}
+
+void AchievementRecord::runOnce() {
+	if (!AchMan.isReady()) {
+		AchMan.setActiveDomain(g_engine->getMetaEngine()->getAchievementsInfo(ConfMan.getActiveDomainName()));
+	}
+
+	if (!AchMan.isReady()) {
+		return;
+	}
+
+	if (_isCleared) {
+		AchMan.clearAchievement(_id);
+	} else {
+		AchMan.setAchievement(_id);
+	}
 }
 
 } // End of namespace Script

@@ -39,6 +39,7 @@
 #include "ngi/fullpipe/objectnames.h"
 #include "ngi/fullpipe/mobile/sc23controller.h"
 #include "ngi/fullpipe/mobile/taskmanager.h"
+#include "ngi/fullpipe/mobile/statemanager.h"
 
 namespace NGI {
 
@@ -69,9 +70,9 @@ Sc23Controller::~Sc23Controller() {
 // CSc23Controller::CheckOnCalendar (182B4C)
 void Sc23Controller::checkOnCalendar() {
 	bool onCalendar = false;
-	if (!hero()->_movement && hero()->getStaticsId() == ST_MAN_STANDLADDER) {
-		if (hero()->getCenter().x == 405) {
-			if (hero()->getCenter().y == 220)
+	if (!hero()->currMovement() && hero()->getStaticsId() == ST_MAN_STANDLADDER) {
+		if (hero()->getCenterF().x == 405.0f) {
+			if (hero()->getCenterF().y == 220.0f)
 				onCalendar = true;
 		}
 	}
@@ -80,17 +81,17 @@ void Sc23Controller::checkOnCalendar() {
 
 // CSc23Controller::DoCalendarExit (182BB0)
 void Sc23Controller::doCalendarExit() {
-	if (!hero()->_movement && hero()->getStaticsId() == ST_MAN_STANDLADDER && !hero()->_queue) {
+	if (!hero()->currMovement() && hero()->getStaticsId() == ST_MAN_STANDLADDER && !hero()->_queue) {
 		MessageQueue *queue = copyQueue(_scene, QU_SC23_FROMCALENDAREXIT);
-		_scene->runQueueObject(queue, nullptr, 2);
+		_scene->runQueue(queue, 2);
 		_calendarState = 2;
 	}
 }
 
 // the statics a wheel is in, or ends in
 int Sc23Controller::wheelStage(const AniObject *wheel) const {
-	if (wheel->_movement)
-		return wheel->_movement->_nextStatic->_staticsId;
+	if (wheel->currMovement())
+		return wheel->currMovement()->_nextStatic->_id;
 	return wheel->getStaticsId();
 }
 
@@ -144,8 +145,8 @@ void Sc23Controller::doStartKiss() {
 	_kiss->stopQueue();
 	_kiss->stopMovement(false);
 	_kiss->moveToStaticChain(ST_GRFU_UP);
-	g_ngi->stopAllSoundInstances(SND_MUS_SC04_LOOP);
-	g_ngi->playSound(SND_MUS_SC04_STOP2, 0);
+	g_ngi->_soundManager.stop(SND_MUS_SC04_LOOP);
+	g_ngi->_soundManager.playInScene(_scene->_sceneId, SND_MUS_SC04_STOP2, 0, -1.0f, -1.0f, 0);
 	_scene->runQueue(QU_SC23_STARTKISS, 4, false);
 	g_ngi->_taskManager->deactivateTask("USE_CALENDAR_SC23");
 }
@@ -290,7 +291,7 @@ void Sc23Controller::onBtnClick() {
 		}
 	}
 	if (hero()->_queue) {
-		if (!hero()->_movement && hero()->getStaticsId() == ST_MAN_STANDLADDER) {
+		if (!hero()->currMovement() && hero()->getStaticsId() == ST_MAN_STANDLADDER) {
 			if (g_ngi->getState(sO_UpperHatch_23) == sO_Opened) {
 				g_ngi->pushScene(SC_23_MINI);
 				_mini->syncWheels(_wheels);
@@ -299,21 +300,21 @@ void Sc23Controller::onBtnClick() {
 		return;
 	}
 
-	Common::Point center = hero()->getCenter();
+	Vector2 center = hero()->getCenterF();
 	if (isNear(center.x, 405)) {
-		center = hero()->getCenter();
+		center = hero()->getCenterF();
 		if (isNear(center.y, 220)) {
 			_onCalendar = true;
 			return;
 		}
 	}
-	center = hero()->getCenter();
+	center = hero()->getCenterF();
 	bool mirror = isNear(center.x, 276);
 	if (mirror) {
-		center = hero()->getCenter();
+		center = hero()->getCenterF();
 		mirror = isNear(center.y, 438);
 		if (mirror) {
-			if (hero()->_movement) {
+			if (hero()->currMovement()) {
 				mirror = false;
 			} else {
 				mirror = hero()->getStaticsId() == ST_MAN_RIGHT;
@@ -333,14 +334,14 @@ void Sc23Controller::onBtnClick() {
 
 // CSc23Controller::DoCalendarFrom (183568)
 void Sc23Controller::doCalendarFrom(float x, float y) {
-	if (!hero()->_movement && hero()->getStaticsId() == ST_MAN_STANDLADDER && !hero()->_queue) {
+	if (!hero()->currMovement() && hero()->getStaticsId() == ST_MAN_STANDLADDER && !hero()->_queue) {
 		CursorController *cursor = g_ngi->_inputController;
 		if (cursor->getHitObjectId() != GD_SC23_MINI) {
 			MessageQueue *queue = copyQueue(_scene, QU_SC23_FROMCALENDAR);
 			if (cursor->getInteractHitObjectId() != PIC_SC23_LADDERU)
 				queue->addCommandToEnd(createMouseCommand(_scene, x, y, cursor->getObjectId()));
 			hero()->setQueue(queue);
-			_scene->runQueueObject(queue, nullptr, 2);
+			_scene->runQueue(queue, 2);
 			_onCalendar = false;
 			_calendarState = 0;
 		}
@@ -381,7 +382,7 @@ void Sc23Controller::onShow() {
 			wheel = new AniObject(source);
 			_scene->addAni(wheel, false);
 			wheel->setStatic(ST_CND_0, false);
-			wheel->setPosition(Common::Point((int)_wheelPos[i * 2], (int)_wheelPos[i * 2 + 1]));
+			wheel->setOldAniPos((int)_wheelPos[i * 2], (int)_wheelPos[i * 2 + 1], wheel->_z);
 		}
 		_wheels.push_back(wheel);
 	}
@@ -390,7 +391,7 @@ void Sc23Controller::onShow() {
 	_calendarState = 0;
 	_kiss = _scene->findAniObjectById(ANI_GIRAFFE_TOP, 0);
 	_giraffee = _scene->findAniObjectById(ANI_GIRAFFEE, 0);
-	_flyPack->init(g_ngi->getGameLoaderGameVar()->getSubVarByName("SC_23"));
+	_flyPack->init(g_ngi->_stateManager->getRootData("SC_23"), _scene);
 
 	if (g_ngi->getState(sO_UpperHatch_23) == sO_Opened) {
 		_scene->findPictureObjectById(PIC_SC23_BOXOPEN, 0)->_flags |= 4;
@@ -431,20 +432,20 @@ void Sc23Controller::onShow() {
 			if (g_ngi->getState(sO_UpperHatch_23) == sO_Opened)
 				giraffeeShown = (_giraffee->_flags & 4) != 0;
 			if (giraffeeShown)
-				_kiss->setCenter(Common::Point(614, 362));
+				_kiss->setCenterF(614.0f, 362.0f);
 			else
-				_kiss->setCenter(Common::Point(618, 350));
+				_kiss->setCenterF(618.0f, 350.0f);
 			if (canStartKiss())
 				_wheels[1]->setStatic(ST_CND_5, false);
 		}
 		_scene->findAniObjectById(ANI_LUK23_D, 0)->moveToStaticChain(ST_LUK23_OPEN);
-		_scene->findAniObjectById(ANI_TABURETTE, 0)->setCenter(Common::Point(700, 535));
+		_scene->findAniObjectById(ANI_TABURETTE, 0)->setCenterF(700.0f, 535.0f);
 	} else {
 		_kiss->_flags &= ~4;
 		_scene->findAniObjectById(ANI_LUK23_D, 0)->moveToStaticChain(ST_LUK23_CLOSED);
 	}
 	if (g_ngi->getState(sO_UpperHatch_23) == sO_Opened)
-		_scene->_behaviorController->getAniQueue(_kiss->_id, QU_GRFU_TURN_UD)->setEnabled(false);
+		_scene->_behaviorController->getAniQueue(_kiss->getKey(), QU_GRFU_TURN_UD)->setEnabled(false);
 
 	_mini = static_cast<Sc23MiniController *>(&sceneController(*g_ngi->findScene(SC_23_MINI)));
 	BehaviorController *behavior = _scene->_behaviorController.get();
@@ -455,7 +456,7 @@ void Sc23Controller::onShow() {
 	} else {
 		behavior->disableAllMusic();
 		if (isSoundPlayed(SND_MUS_SC04_LOOP))
-			warning("STUB/untested: CSc23Controller::OnShow: CSound::Attenuate with the music volume and pan 50");
+			attenuateSound(SND_MUS_SC04_LOOP, (float)g_ngi->getMusicSetting(), 50.0f);
 		else
 			g_ngi->playSound(SND_MUS_SC04_LOOP, 0);
 	}
@@ -509,7 +510,7 @@ bool Sc23Controller::onMouseLKeyUp(uint32 id, float x, float y) {
 	if (!controllerRunsSceneLogic() || handled)
 		return handled;
 
-	GameObject *hit = g_ngi->_inputController->getInteractHitObject();
+	VisibleObject *hit = g_ngi->_inputController->getInteractHitObject();
 	if (hit && hit->_id == ANI_CALENDWHEEL)
 		onWheelClick(static_cast<AniObject *>(hit));
 	checkOnCalendar();
@@ -569,8 +570,8 @@ bool Sc23Controller::isNeedReact(float x, float y) {
 
 	if (g_ngi->_inputController->getObject() || !canInterruptManQueue())
 		return FPController::isNeedReact(x, y);
-	GameObject *hit = _scene->getVisObjVHitInteract(x, y);
-	if (_interactObjectId == (hit ? hit->_id : 0))
+	VisibleObject *hit = _scene->getVisObjVHitInteract(x, y);
+	if (_interactObject == hit)
 		return FPController::isNeedReact(x, y);
 	Interact *interact = getGameLoaderInteractionController()->findInteraction(x, y);
 	if (!interact)
@@ -610,7 +611,7 @@ void Sc23MiniController::onShow() {
 	if (!controllerRunsSceneLogic())
 		return;
 
-	const Common::Point origin = _scene->findPictureObjectById(PIC_23M_BGR, 0)->getPosition();
+	const Vector2 origin = _scene->findPictureObjectById(PIC_23M_BGR, 0)->getPositionF();
 	AniObject *button = _scene->findAniObjectById(ANI_23M_BUTTON, 0);
 	AniObject *wheel = _scene->findAniObjectById(ANI_23M_CALENDWHEEL, 0);
 	float buttonX = origin.x;
@@ -623,14 +624,14 @@ void Sc23MiniController::onShow() {
 		button->_flags |= 4;
 		buttonX += _buttonOffsets[i * 2];
 		buttonY += _buttonOffsets[i * 2 + 1];
-		button->setCenter(Common::Point((int)buttonX, (int)buttonY));
+		button->setCenterF(buttonX, buttonY);
 
 		wheel = new AniObject(wheel);
 		_scene->addAni(wheel, false);
 		wheel->_flags |= 4;
 		wheelX += _wheelOffsets[i * 2];
 		wheelY += _wheelOffsets[i * 2 + 1];
-		wheel->setCenter(Common::Point((int)wheelX, (int)wheelY));
+		wheel->setCenterF(wheelX, wheelY);
 
 		_buttons.push_back(button);
 		_wheels.push_back(wheel);
@@ -657,15 +658,11 @@ bool Sc23MiniController::onMouseLKeyDown(uint32 id, float x, float y) {
 
 // CSc23MiniController::OnMouseRKeyUp (1842E4)
 bool Sc23MiniController::onMouseRKeyUp(uint32 id, float x, float y) {
-	if (!controllerRunsSceneLogic())
-		return FPController::onMouseRKeyUp(id, x, y);
 	return false;
 }
 
 // CSc23MiniController::OnMouseRKeyDown (1842E8)
 bool Sc23MiniController::onMouseRKeyDown(uint32 id, float x, float y) {
-	if (!controllerRunsSceneLogic())
-		return FPController::onMouseRKeyDown(id, x, y);
 	return false;
 }
 
@@ -696,7 +693,7 @@ void Sc23MiniController::tryStartNextMove(AniObject *wheel) {
 	for (uint i = 0; i < ids.size(); i++) {
 		Movement *movement = wheel->getMovement(ids[i]);
 		staticsId = wheel->getStaticsId();
-		if (movement->_prevStatic->_staticsId == staticsId) {
+		if (movement->_prevStatic->_id == staticsId) {
 			wheel->startMovement(movement->_id, 0, -1);
 			return;
 		}
@@ -746,7 +743,7 @@ void Sc23MiniController::onGuiEvent(const Common::String &id, const Common::Stri
 int Sc23MiniController::getCursorType(float x, float y) {
 	if (!controllerRunsSceneLogic())
 		return FPController::getCursorType(x, y);
-	GameObject *hit = g_ngi->_inputController->getInteractHitObject();
+	VisibleObject *hit = g_ngi->_inputController->getInteractHitObject();
 	if (hit)
 		return hit->_id == ANI_23M_BUTTON;
 	return 0;
@@ -757,10 +754,10 @@ bool Sc23MiniController::onMouseLKeyUp(uint32 id, float x, float y) {
 	if (!controllerRunsSceneLogic())
 		return FPController::onMouseLKeyUp(id, x, y);
 
-	GameObject *hit = g_ngi->_inputController->getInteractHitObject();
+	VisibleObject *hit = g_ngi->_inputController->getInteractHitObject();
 	if (hit) {
 		if (hit->_id == ANI_23M_BUTTON) {
-			g_ngi->playSound(SND_CMN_080, 0);
+			g_ngi->_soundManager.play(SND_CMN_080, 0, -1.0f, -1.0f, 0);
 			tryStartNextMove(_wheels[hit->_copyId - 1]);
 			static_cast<AniObject *>(hit)->startMovement(MV_23M_BUTTON, 0, -1, false, false, false, -1);
 		}

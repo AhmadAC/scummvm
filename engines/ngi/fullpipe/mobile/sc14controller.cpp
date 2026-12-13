@@ -19,7 +19,6 @@
  *
  */
 
-#include "common/formats/xmlparser.h"
 #include "common/hash-str.h"
 #include "common/hashmap.h"
 
@@ -33,6 +32,7 @@
 #include "ngi/motion.h"
 #include "ngi/scene.h"
 #include "ngi/statics.h"
+#include "ngi/xmlnode.h"
 #include "ngi/fullpipe/mobile/arcadeinterface.h"
 #include "ngi/fullpipe/mobile/achievements.h"
 #include "ngi/fullpipe/constants.h"
@@ -48,11 +48,6 @@ namespace NGI {
 
 namespace {
 
-// CMessageQueue::Stop(queue, 0): the engine has no counterpart (the queue is not stopped)
-void stopQueue(MessageQueue *) {
-	warnOnce("CMessageQueue::Stop: the queue is not stopped (CSc14Controller::DoWinArcade, CSc14Controller::DoManSurrender)");
-}
-
 // CInteractionController::FindInteraction(scene, objectId, -1) + CInteract::Run: true if found
 bool runInteraction(Scene *scene, int objectId) {
 	Interact *interaction = getGameLoaderInteractionController()->findInteraction(scene, objectId, -1);
@@ -66,49 +61,6 @@ bool runInteraction(Scene *scene, int objectId) {
 bool isInteractionQueueRunning(const char *name) {
 	return interactionCommandNum(name) != -1;
 }
-
-// sc_14_settings.xml (CSc14Controller::ReadSettingsXml)
-class Scene14SettingsParser : public Common::XMLParser {
-public:
-	float _grandmaFrameDelayK = 1.0f;
-	float _manFrameDelayK = 1.0f;
-	float _kickMaxDx = 180.0f;
-	float _ballSpeedK = 1.0f;
-
-private:
-	CUSTOM_XML_PARSER(Scene14SettingsParser) {
-		XML_KEY(SETTINGS)
-			XML_KEY(GRANDMA)
-				XML_PROP(frameDelayK, false)
-			KEY_END()
-			XML_KEY(MAN)
-				XML_PROP(frameDelayK, false)
-				XML_PROP(kickMaxDx, false)
-			KEY_END()
-			XML_KEY(BALL)
-				XML_PROP(speedK, false)
-			KEY_END()
-		KEY_END()
-	} PARSER_END()
-
-	bool parserCallback_SETTINGS(ParserNode *) { return true; }
-
-	bool parserCallback_GRANDMA(ParserNode *node) {
-		_grandmaFrameDelayK = (float)atof(node->values.getValOrDefault("frameDelayK", "1.0").c_str());
-		return true;
-	}
-
-	bool parserCallback_MAN(ParserNode *node) {
-		_manFrameDelayK = (float)atof(node->values.getValOrDefault("frameDelayK", "1.0").c_str());
-		_kickMaxDx = (float)atof(node->values.getValOrDefault("kickMaxDx", "180.0").c_str());
-		return true;
-	}
-
-	bool parserCallback_BALL(ParserNode *node) {
-		_ballSpeedK = (float)atof(node->values.getValOrDefault("speedK", "1.0").c_str());
-		return true;
-	}
-};
 
 } // End of anonymous namespace
 
@@ -137,8 +89,8 @@ bool Sc14Controller::canShowHelp() {
 
 // CSc14Controller::OnGrandmaJump (1786E0): jumps forward the way she jumped back, chances swapped
 void Sc14Controller::onGrandmaJump() {
-	BehaviorMove *jumpForward = _scene->_behaviorController->getAniQueue(_grandma->_id, QU_GMA_JUMPFW);
-	BehaviorMove *jumpBack = _scene->_behaviorController->getAniQueue(_grandma->_id, QU_GMA_JUMPBK);
+	BehaviorMove *jumpForward = _scene->_behaviorController->getAniQueue(_grandma->getKey(), QU_GMA_JUMPFW);
+	BehaviorMove *jumpBack = _scene->_behaviorController->getAniQueue(_grandma->getKey(), QU_GMA_JUMPBK);
 	if (jumpForward && jumpBack) {
 		const uint32 percent = jumpForward->_percent;
 		jumpForward->_percent = jumpBack->_percent;
@@ -181,7 +133,7 @@ void Sc14Controller::doShowBallKickman() {
 		divisor = 1.0f;
 	_ballDeltaY = (float)((float)(targetY - y) - (float)((float)((float)((float)distance * 0.0f) * (float)distance) * 0.5f)) / divisor;
 	_flyingBall->_flags |= 4;
-	_flyingBall->setCenter(Common::Point((int)_ballX, (int)_ballY));
+	_flyingBall->setCenterF(_ballX, _ballY);
 	_flyingBall->startMovement(MV_BAL14_SPIN, 0, -1);
 	_flyingBall->_z = 5;
 	_ballFlying = true;
@@ -193,8 +145,8 @@ void Sc14Controller::doShowBallFly() {
 		_flyingBall = _balls.front();
 		_balls.pop_front();
 	}
-	if (_grandma->_movement) {
-		const Common::Point center = _grandma->getCenter();
+	if (_grandma->currMovement()) {
+		const Vector2 center = _grandma->getCenterF();
 		_ballX = center.x;
 		_ballY = center.y;
 	} else {
@@ -217,10 +169,11 @@ void Sc14Controller::doShowBallFly() {
 	_ballY = y + deltaY;
 	_flyingBall->_flags |= 4;
 	_flyingBall->setStatic(ST_BAL14_MAIN, false);
-	_flyingBall->setCenter(Common::Point((int)_ballX, (int)_ballY));
+	_flyingBall->setCenterF(_ballX, _ballY);
 	_flyingBall->_z = 5;
 	_flyingBall->startMovement(MV_BAL14_SPIN, 0, -1);
 	_ballFlying = true;
+	debugC(1, kDebugInfo, "INFO t %u SC14 throw: ball %d.%d at %d,%d", g_system->getMillis(), _flyingBall->_id, _flyingBall->_copyId, (int)_ballX, (int)_ballY);
 }
 
 // CSc14Controller::DoShowBallFallgrandma2 (1789F8): ball that hit the grandma stays in front of her
@@ -229,7 +182,7 @@ void Sc14Controller::doShowBallFallgrandma2() {
 		const float x = _grandmaX + 223.0f;
 		const float y = _grandmaY + 35.0f;
 		_flyingBall->_flags |= 4;
-		_flyingBall->setCenter(Common::Point((int)x, (int)y));
+		_flyingBall->setCenterF(x, y);
 		_flyingBall->setStatic(ST_BAL14_MAIN, false);
 		_flyingBall->_z = 27;
 		_pink = _flyingBall;
@@ -242,7 +195,7 @@ void Sc14Controller::doShowBallLast() {
 	if (_pink) {
 		_pink->_flags |= 4;
 		_pink->setStatic(ST_BAL14_MAIN, false);
-		_pink->setCenter(Common::Point(693, 491));
+		_pink->setCenterF(693.0f, 491.0f);
 		_pink->_z = 27;
 	}
 }
@@ -263,7 +216,7 @@ void Sc14Controller::doShowBallDivegrandma() {
 		const float x = _grandmaX + 506.0f;
 		const float y = _grandmaY - 29.0f;
 		_flyingBall->_flags |= 4;
-		_flyingBall->setCenter(Common::Point((int)x, (int)y));
+		_flyingBall->setCenterF(x, y);
 		_balls.push_back(_flyingBall);
 		_flyingBall = nullptr;
 	}
@@ -298,11 +251,11 @@ void Sc14Controller::stopArcade() {
 	_arcadeRunning = false;
 	getGameLoaderInteractionController()->enable();
 	_scene->_motionController->activate();
-	_scene->_behaviorController->enableAllQueuesForAni(hero(), true);
-	BehaviorMove *blink = _scene->_behaviorController->getAniQueue(_grandma->_id, QU_GMA_BLINK);
+	_scene->_behaviorController->enableAllQueuesForAni(hero()->getKey(), true);
+	BehaviorMove *blink = _scene->_behaviorController->getAniQueue(_grandma->getKey(), QU_GMA_BLINK);
 	if (blink)
 		blink->_percent = 21474836;
-	BehaviorMove *throwing = _scene->_behaviorController->getAniQueue(_grandma->_id, QU_GMA_THROW);
+	BehaviorMove *throwing = _scene->_behaviorController->getAniQueue(_grandma->getKey(), QU_GMA_THROW);
 	if (throwing)
 		throwing->_percent = 0;
 	_sceneMarginY = 200.0f;
@@ -330,12 +283,14 @@ void Sc14Controller::doWinArcade() {
 	_ballFlying = false;
 	stopArcade();
 	_grandmaHere = false;
-	if (g_ngi->getStateId(sO_Grandma) == g_ngi->getStateValue(sO_Grandma, sO_In_14)) {
-		g_ngi->setState(sO_Grandma, g_ngi->getStateValue(sO_Grandma, sO_In_15));
+	if (g_ngi->getState(sO_Grandma) == sO_In_14) {
+		g_ngi->setState(sO_Grandma, sO_In_15);
 		MessageQueue *grandmaQueue = _grandma->getMessageQueue();
 		if (grandmaQueue)
-			stopQueue(grandmaQueue);
-		stopQueue(_scene->findMessageQueue(QU_SC14_STARTARCADE));
+			grandmaQueue->stop(false);
+		MessageQueue *startQueue = _scene->findMessageQueue(QU_SC14_STARTARCADE);
+		if (startQueue)
+			startQueue->stop(false);
 		_grandma->setStatic(ST_GMA_SIT, false);
 		_grandma->_flags &= ~4;
 		g_ngi->_taskManager->deactivateTask("KICK_GRANDMA_SC14");
@@ -353,15 +308,15 @@ void Sc14Controller::startArcade() {
 	setSaving(false);
 	_arcadeRunning = true;
 	_manCanKick = true;
-	if (!hero()->_movement) {
+	if (!hero()->currMovement()) {
 		hero()->setStatic(ST_MAN_RIGHT, true);
-		hero()->setCenter(Common::Point(1237, 451));
+		hero()->setCenterF(1237.0f, 451.0f);
 		hero()->_z = 19;
 	}
 	_scene->_motionController->deactivate();
 	getGameLoaderInteractionController()->disable();
 	_follow = nullptr;
-	_scene->_behaviorController->enableAllQueuesForAni(hero(), false);
+	_scene->_behaviorController->enableAllQueuesForAni(hero()->getKey(), false);
 	_sceneMarginX = 50.0f;
 	_pink = nullptr;
 	_sceneOffsetX = 100.0f;
@@ -372,14 +327,15 @@ void Sc14Controller::startArcade() {
 
 // CSc14Controller::OnLButtonUp (178F7C): button let go while dragged: he kicks, hits a near ball
 bool Sc14Controller::onLButtonUp() {
-	if (!hero()->_movement)
+	if (!hero()->currMovement())
 		return false;
 
 	hero()->setCurFrame(11);
 	_kickFrame = hero()->getCurFrame();
+	debugC(1, kDebugInfo, "INFO t %u SC14 let go: ball %s, hero x %d, ball x %d", g_system->getMillis(), _flyingBall ? "flies" : "none", (int)_manX, _flyingBall ? static_cast<int>(_flyingBall->getPositionF().x) : 0);
 	// analytics total_moves_ANI_GRANDMA: not ported
 	stopDragging();
-	if (_flyingBall && (float)(_manX - (float)_flyingBall->getPosition().x) < _kickMaxDx) {
+	if (_flyingBall && (float)(_manX - _flyingBall->getPositionF().x) < _kickMaxDx) {
 		// analytics first_move_ANI_GRANDMA = 1: not ported
 		hero()->stopMovement();
 		hero()->moveToStaticChain(ST_MAN14_KICK);
@@ -405,7 +361,7 @@ void Sc14Controller::doManSurrender() {
 	g_ngi->_achievementsManager->blockActivatingCounter("ACHIEVEMENT_ARCADE_14", 100);
 	g_ngi->arcadeInterface().scrollOut();
 	_arcadeRunning = false;
-	if (hero()->_movement)
+	if (hero()->currMovement())
 		hero()->stopMovement();
 	_grandma->setStatic(ST_GMA_SIT, false);
 	_scene->runQueue(QU_SC14_ENDARCADE, 2);
@@ -427,6 +383,7 @@ void Sc14Controller::doGrandmaShoot() {
 
 // CSc14Controller::DoFallBall (179444): the ball falls to the ground, the grandma throws the next
 void Sc14Controller::doFallBall() {
+	debugC(1, kDebugInfo, "INFO t %u SC14 ball falls", g_system->getMillis());
 	_flyingBall->stopMovement();
 	_flyingBall->_z = 27;
 	MessageQueue *queue = new MessageQueue(_scene, true, 1);
@@ -453,7 +410,8 @@ void Sc14Controller::doGrandmaForward() {
 
 // CSc14Controller::DoManHit (179664): the ball hits the hero, he falls (the grandma comes forward)
 void Sc14Controller::doManHit() {
-	if (!hero()->_movement || hero()->_movement->_id != MV_MAN14_FALL) {
+	debugC(1, kDebugInfo, "INFO t %u SC14 ball hits the hero, hits left %d", g_system->getMillis(), _hitsLeft);
+	if (!hero()->currMovement() || hero()->_lastMovementId != MV_MAN14_FALL) {
 		stopDragging();
 		hero()->moveToStaticChain(ST_MAN_RIGHT);
 		hero()->startMovement(MV_MAN14_FALL, 0, -1);
@@ -478,6 +436,7 @@ void Sc14Controller::doManForward() {
 
 // CSc14Controller::DoGrandmaHit (179788): ball hits the grandma, she backs off (last hit ends it)
 void Sc14Controller::doGrandmaHit() {
+	debugC(1, kDebugInfo, "INFO t %u SC14 ball hits the grandma, hits left %d", g_system->getMillis(), _hitsLeft);
 	_flyingBall->stopMovement();
 	_flyingBall->_flags &= ~4;
 	if (_manKicking)
@@ -495,12 +454,12 @@ void Sc14Controller::doGrandmaHit() {
 		_scene->runQueueObject(queue, _grandma, 2);
 		doManForward();
 	} else {
-		g_ngi->lift().enableButton(sO_Level4, ST_LBN_4N);
+		g_ngi->lift().enableButton(sO_Level4, projectId("ST_LBN_4N"));
 		g_ngi->lift().initLift(_scene, hero(), QU_SC14_ENTERLIFT, QU_SC14_EXITLIFT);
 		// CFPController::FlurryArcadeEnd("ANI_GRANDMA"): the analytics event is not ported
 		g_ngi->_achievementsManager->addActivatingCounter("ACHIEVEMENT_ARCADE_14", 100, "UNDEF");
 		hero()->moveToStaticChain(ST_MAN_RIGHT);
-		hero()->setPosition(Common::Point(1020, 454));
+		hero()->setOldAniPos(1020, 454, hero()->_z);
 		stopDragging();
 		_manCanKick = false;
 		_scene->runQueue(QU_SC14_WINARCADE, 2);
@@ -541,7 +500,7 @@ void Sc14Controller::countBallFlight(uint32 elapsed) {
 		}
 	}
 	if (_flyingBall)
-		_flyingBall->setCenter(Common::Point((int)_ballX, (int)_ballY));
+		_flyingBall->setCenterF(_ballX, _ballY);
 }
 
 // CSc14Controller::DoShowBallFallman (179B70): ball that passed the hero lands behind him
@@ -553,7 +512,7 @@ void Sc14Controller::doShowBallFallman() {
 	const float y = _manY + 40.0f;
 	_flyingBall->_flags |= 4;
 	_flyingBall->setStatic(ST_BAL14_TOGMA, false);
-	_flyingBall->setCenter(Common::Point((int)x, (int)y));
+	_flyingBall->setCenterF(x, y);
 	_flyingBall->_z = 27;
 	MessageQueue *queue = new MessageQueue(_scene, true, 1);
 	queue->addCommandToEnd(movementCommand(ANI_BALL14, MV_BAL14_TOGMA, _flyingBall->_copyId));
@@ -575,7 +534,7 @@ void Sc14Controller::doShowBallFallgrandma() {
 	const float y = _grandmaY + 56.0f;
 	_flyingBall->_flags |= 4;
 	_flyingBall->setStatic(ST_BAL14_TOGMA, false);
-	_flyingBall->setCenter(Common::Point((int)x, (int)y));
+	_flyingBall->setCenterF(x, y);
 	_flyingBall->_z = 27;
 	MessageQueue *queue = new MessageQueue(_scene, true, 1);
 	queue->addCommandToEnd(movementCommand(ANI_BALL14, MV_BAL14_TOGMA, _flyingBall->_copyId));
@@ -591,7 +550,7 @@ void Sc14Controller::skipArcade() {
 		FPController::skipArcade();
 		return;
 	}
-	g_ngi->lift().enableButton(sO_Level4, ST_LBN_4N);
+	g_ngi->lift().enableButton(sO_Level4, projectId("ST_LBN_4N"));
 	g_ngi->lift().initLift(_scene, hero(), QU_SC14_ENTERLIFT, QU_SC14_EXITLIFT);
 	g_ngi->arcadeInterface().scrollOut();
 	if (_manKicking) {
@@ -606,11 +565,8 @@ void Sc14Controller::skipArcade() {
 	_ballFlying = false;
 	stopArcade();
 	_grandmaHere = false;
-	// CVisibleObject::StopQueue
-	MessageQueue *grandmaQueue = _grandma->getMessageQueue();
-	if (grandmaQueue)
-		stopQueue(grandmaQueue);
-	if (_grandma->_movement)
+	_grandma->stopQueue(); // CVisibleObject::StopQueue (EF19A)
+	if (_grandma->currMovement())
 		_grandma->stopMovement();
 	_grandma->setStatic(ST_GMA_SIT, false);
 	MessageQueue *queue = new MessageQueue(_scene, true, 1);
@@ -619,8 +575,8 @@ void Sc14Controller::skipArcade() {
 	queue->addCommandToEnd(movementCommand(ANI_GRANDMA, MV_GMA_TOTRUBA_EMPTY));
 	queue->addCommandToEnd(messageCommand("MSG_SC14_RESTORESCROLL"));
 	_scene->runQueueObject(queue, _grandma, 2);
-	if (g_ngi->getStateId(sO_Grandma) == g_ngi->getStateValue(sO_Grandma, sO_In_14))
-		g_ngi->setState(sO_Grandma, g_ngi->getStateValue(sO_Grandma, sO_In_15));
+	if (g_ngi->getState(sO_Grandma) == sO_In_14)
+		g_ngi->setState(sO_Grandma, sO_In_15);
 	_targetX = -(float)_scene->_x;
 	_follow = nullptr;
 	// CFPController::FlurryArcadeSkip("ANI_GRANDMA"): the analytics event is not ported
@@ -628,15 +584,17 @@ void Sc14Controller::skipArcade() {
 
 // CSc14Controller::ReadSettingsXml (17A29C)
 void Sc14Controller::readSettingsXml() {
-	Scene14SettingsParser settings;
-	if (settings.loadFile("data/sc_14_settings.xml") && settings.parse()) {
-		_grandmaFrameDelayK = settings._grandmaFrameDelayK;
-		_manFrameDelayK = settings._manFrameDelayK;
-		_kickMaxDx = settings._kickMaxDx;
-		_ballSpeedK = settings._ballSpeedK;
-	} else {
+	Common::ScopedPtr<XmlNode> document(loadXmlDocument(Common::Path("data/sc_14_settings.xml")));
+	if (!document) {
 		warning("Could not read sc_14_settings.xml");
+		return;
 	}
+	const XmlNode &settings = document->child("SETTINGS");
+	const XmlNode &man = settings.child("MAN");
+	_grandmaFrameDelayK = settings.child("GRANDMA").attrFloat("frameDelayK", 1.0f);
+	_manFrameDelayK = man.attrFloat("frameDelayK", 1.0f);
+	_kickMaxDx = man.attrFloat("kickMaxDx", 180.0f);
+	_ballSpeedK = settings.child("BALL").attrFloat("speedK", 1.0f);
 }
 
 // CSc14Controller::OnShow (17A3D8): grandma and balls, lift or arcade; beyond the base it is scene
@@ -668,7 +626,7 @@ void Sc14Controller::onShow() {
 	_balls.clear();
 	hideAction(_scene, ANI_BALL14, 1);
 
-	if (g_ngi->getStateId(sO_Grandma) != g_ngi->getStateValue(sO_Grandma, sO_In_14)) {
+	if (g_ngi->getState(sO_Grandma) != sO_In_14) {
 		_grandmaHere = false;
 		_grandma->_flags &= ~4;
 		g_ngi->lift().initLift(_scene, hero(), QU_SC14_ENTERLIFT, QU_SC14_EXITLIFT);
@@ -686,14 +644,14 @@ void Sc14Controller::onShow() {
 			_scene->addAni(copy, true);
 		}
 		_grandma->setStatic(ST_GMA_SIT, false);
-		_grandma->setPosition(Common::Point(713, 457));
+		_grandma->setOldAniPos(713, 457, _grandma->_z);
 		Movement *throwing = _grandma->getMovement(MV_GMA_THROW);
 		if (throwing)
 			throwing->_loopDelay = (int)(float)(_grandmaFrameDelayK * 83.0f);
 		if (_scene->_currentEntranceId == 0) {
 			hero()->setStatic(ST_MAN_RIGHT, false);
 			hero()->_flags |= 8;
-			hero()->setCenter(Common::Point(1448, 462));
+			hero()->setCenterF(1448.0f, 462.0f);
 			hero()->_z = 10;
 			_scene->_x = 800;
 			_scene->_y = 0;
@@ -715,7 +673,7 @@ void Sc14Controller::onKeyUp(uint32 key) {
 		return;
 	if (key == 87) {
 		doWinArcade();
-		g_ngi->lift().enableButton(sO_Level4, ST_LBN_4N);
+		g_ngi->lift().enableButton(sO_Level4, projectId("ST_LBN_4N"));
 		g_ngi->lift().initLift(_scene, hero(), QU_SC14_ENTERLIFT, QU_SC14_EXITLIFT);
 	} else if (key == 81) {
 		skipArcade();
@@ -744,17 +702,17 @@ void Sc14Controller::onUpdate(uint32 elapsed) {
 	if (_manFrameTimer)
 		manNextFunc(elapsed);
 	AniObject *man = hero();
-	if (man->_movement && man->_movement->_id == MV_MAN14_KICK) {
-		const Common::Point center = man->getCenter();
+	if (man->currMovement() && man->_lastMovementId == MV_MAN14_KICK) {
+		const Vector2 center = man->getCenterF();
 		_manX = center.x;
 		_manY = center.y;
 		_manX = _manX + (float)(2 * man->getCurFrame());
 	} else {
-		const Common::Point center = man->getCenter();
+		const Vector2 center = man->getCenterF();
 		_manX = center.x;
 		_manY = center.y;
 	}
-	const Common::Point grandmaCenter = _grandma->getCenter();
+	const Vector2 grandmaCenter = _grandma->getCenterF();
 	_grandmaX = grandmaCenter.x;
 	_grandmaY = grandmaCenter.y;
 	if (_ballFlying)
@@ -768,7 +726,7 @@ bool Sc14Controller::onMouseLKeyDown(uint32 id, float x, float y) {
 
 	bool handled = false;
 	if (_arcadeRunning) {
-		if (_manCanKick && hero()->hit((int)x, (int)y) && !hero()->_movement)
+		if (_manCanKick && hero()->visibleHit(x, y) && !hero()->currMovement())
 			startDragging();
 	} else {
 		handled = g_ngi->lift().onButtonDown(x, y);
@@ -782,8 +740,8 @@ bool Sc14Controller::onMouseLKeyDown(uint32 id, float x, float y) {
 			}
 		} else if (!g_ngi->_inputController->getObject()) {
 			if (_pink && (_pink->_flags & 4)) {
-				const Common::Point center = _pink->getCenter();
-				if (x < (float)center.x + 40.0f)
+				const Vector2 center = _pink->getCenterF();
+				if (x < center.x + 40.0f)
 					return true;
 			}
 		}
@@ -818,13 +776,13 @@ bool Sc14Controller::onMouseLKeyUp(uint32 id, float x, float y) {
 				}
 			} else if (!g_ngi->_inputController->getObject()) {
 				if (_pink && (_pink->_flags & 4)) {
-					Common::Point center = _pink->getCenter();
-					if (x < (float)center.x + 40.0f) {
+					Vector2 center = _pink->getCenterF();
+					if (x < center.x + 40.0f) {
 						AniObject *ball = _scene->findAniObjectById(_pink->_id, 0);
-						if (ball->_statics)
-							ball->setStatic(ball->_statics->_staticsId, false);
-						center = _pink->getCenter();
-						ball->setCenter(center);
+						if (ball->currStatics())
+							ball->setStatic(ball->currStatics()->_id, false);
+						center = _pink->getCenterF();
+						ball->setCenterF(center.x, center.y);
 						if (runInteraction(_scene, _pink->_id))
 							return canInterrupt;
 						return true;
@@ -891,7 +849,7 @@ void Sc14Controller::onMessage(const Common::String &message, const Common::Stri
 	} else if (message == "MSG_BREAK_GRIT") {
 		if (isInteractionQueueRunning("INT_239")) {
 			AniObject *grit = _scene->findAniObjectById(ANI_GRIT_14, 0);
-			if (grit->_movement)
+			if (grit->currMovement())
 				grit->setCurFrame(7, true);
 			else
 				grit->startMovement(MV_GRT14_FALL, 0, -1);

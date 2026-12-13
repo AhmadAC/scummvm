@@ -27,6 +27,7 @@
 #include "ngi/gameloader.h"
 #include "ngi/interaction.h"
 #include "ngi/objects.h"
+#include "ngi/saveext.h"
 #include "ngi/scene.h"
 #include "ngi/statics.h"
 
@@ -58,7 +59,6 @@ static void deleteLoadedVars(GameVar *var) {
 }
 
 bool GameLoader::readSavegame(const char *fname) {
-	SaveHeader header;
 	Common::ScopedPtr<Common::InSaveFile> saveFile(g_system->getSavefileManager()->openForLoading(fname));
 
 	if (!saveFile) {
@@ -66,14 +66,20 @@ bool GameLoader::readSavegame(const char *fname) {
 		return false;
 	}
 
-	header.version = saveFile->readUint32LE();
-	saveFile->read(header.magic, 32);
-	header.updateCounter = saveFile->readUint32LE();
-	header.unkField = saveFile->readUint32LE();
-	header.encSize = saveFile->readUint32LE();
+	return readSavegame(*saveFile);
+}
+
+bool GameLoader::readSavegame(Common::SeekableReadStream &stream) {
+	SaveHeader header;
+
+	header.version = stream.readUint32LE();
+	stream.read(header.magic, 32);
+	header.updateCounter = stream.readUint32LE();
+	header.unkField = stream.readUint32LE();
+	header.encSize = stream.readUint32LE();
 
 	debugC(3, kDebugLoading, "version: %d magic: %s updateCounter: %d unkField: %d encSize: %d, pos: %d",
-			header.version, header.magic, header.updateCounter, header.unkField, header.encSize, (int)saveFile->pos());
+			header.version, header.magic, header.updateCounter, header.unkField, header.encSize, (int)stream.pos());
 
 	if (header.version != 48)
 		return false;
@@ -81,17 +87,39 @@ bool GameLoader::readSavegame(const char *fname) {
 	_updateCounter = header.updateCounter;
 
 	Common::Array<byte> data(header.encSize);
-	saveFile->read(data.data(), header.encSize);
+	stream.read(data.data(), header.encSize);
 
+	// the XML projects write no map table, but an extension block (see SaveExtension)
+	const bool xmlProject = g_ngi->usesXMLProject();
 	Common::Array<byte> map(800);
-	saveFile->read(map.data(), 800);
+	if (!xmlProject)
+		stream.read(map.data(), 800);
+
+	SaveExtension extension;
+	bool hasExtension = false;
+	{
+		// the footer is found by the pointer in the last four bytes
+		const uint32 extensionPos = stream.pos();
+		stream.seek(-4, SEEK_END);
+		const uint32 footerPos = stream.readUint32LE();
+		stream.seek(extensionPos, SEEK_SET);
+		if (footerPos > extensionPos)
+			hasExtension = extension.read(stream, footerPos - extensionPos);
+		stream.seek(extensionPos, SEEK_SET);
+	}
+
+	// a save of another engine version is refused, the save names cannot clash
+	if (hasExtension && extension._gameVersion != (uint32)g_ngi->_gameVersion) {
+		warning("The save was made by the engine version %u, this one is %d", extension._gameVersion, g_ngi->_gameVersion);
+		return false;
+	}
 
 	ExtendedSavegameHeader header2;
-	if (MetaEngine::readSavegameHeader(saveFile.get(), &header2)) {
+	if (MetaEngine::readSavegameHeader(&stream, &header2)) {
 		g_ngi->setTotalPlayTime(header2.playtime * 1000);
 	}
 
-	{
+	if (!xmlProject) {
 		Common::MemoryReadStream tempStream(map.data(), 800, DisposeAfterUse::NO);
 		MfcArchive temp(&tempStream);
 
@@ -125,9 +153,6 @@ bool GameLoader::readSavegame(const char *fname) {
 	if (var)
 		deleteLoadedVars(var);
 
-	// the 2015 build keeps the object states in CStateManager, the savegame has them in the GameVar
-	if (g_ngi->_stateManager)
-		g_ngi->_stateManager->syncFromGameVar(v);
 
 	getGameLoaderInventory()->loadPartial(archive);
 
@@ -151,9 +176,13 @@ bool GameLoader::readSavegame(const char *fname) {
 		_sc2array[i]._isLoaded = false;
 	}
 
+	// XML projects: CStateManager and the other managers are saved in sections
+	if (xmlProject)
+		return g_ngi->readSaveSections(hasExtension ? &extension : nullptr, v);
+
 	getGameLoaderInventory()->recalcItemPos();
 
-	PreloadItem preloadItem;
+	WinPreloadItem preloadItem;
 
 	v = _gameVar->getSubVarByName("OBJSTATES")->getSubVarByName("SAVEGAME");
 
@@ -545,7 +574,7 @@ bool PicAniInfo::load(MfcArchive &file) {
 	debugC(5, kDebugLoading, "PicAniInfo::load()");
 
 	type = file.readUint32LE();
-	objectId = file.readUint16LE();
+	objectId = file.readSint16LE();
 	padding6 = file.readUint16LE();
 	copyId = file.readUint32LE();
 	sceneId = file.readUint16LE();

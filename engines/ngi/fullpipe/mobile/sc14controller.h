@@ -39,6 +39,7 @@ public:
 	bool canShowHelp() override;
 	void skipArcade() override;
 	void checkTutorial() override;
+	bool controllerRunsSceneLogic() const override { return true; }
 	void onShow() override;
 	void onHide() override;
 	void onRender(Common::Point scroll) override;
@@ -76,6 +77,8 @@ public:
 	void countBallFlight(uint32 elapsed);
 
 private:
+	friend struct XmlCheck;
+
 	/** CSc14Controller::ReadSettingsXml: data/sc_14_settings.xml (delays, kick range, ball speed) */
 	void readSettingsXml();
 

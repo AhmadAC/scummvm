@@ -22,6 +22,8 @@
 #include "common/debug.h"
 #include "common/ptr.h"
 
+#include "common/serializer.h"
+
 #include "ngi/ngi.h"
 #include "ngi/gameloader.h"
 #include "ngi/gfx.h"
@@ -29,25 +31,20 @@
 #include "ngi/messages.h"
 #include "ngi/motion.h"
 #include "ngi/objects.h"
+#include "ngi/pathmanager.h"
 #include "ngi/scene.h"
 #include "ngi/sceneobjects.h"
 #include "ngi/statics.h"
+#include "ngi/xmlwriter.h"
 #include "ngi/fullpipe/constants.h"
 #include "ngi/fullpipe/mobile/controllerhelpers.h"
 #include "ngi/fullpipe/mobile/fpcontroller.h"
+#include "ngi/fullpipe/mobile/help.h"
 #include "ngi/fullpipe/mobile/objhelper.h"
 
 namespace NGI {
 
 namespace {
-
-// CIDList::FindId: 0 for an unknown name
-int findId(const char *name) {
-	uint32 id = 0;
-	if (name[0])
-		g_ngi->_gameProject->_objectIds.findId(name, id);
-	return id;
-}
 
 // the conversion of a float to unsigned int of the ARM code: a negative value gives 0
 uint32 floatToUint(float value) {
@@ -56,28 +53,14 @@ uint32 floatToUint(float value) {
 	return static_cast<uint32>(value);
 }
 
-// CScene::GetObjectsAmount (1224D8): objects with that id in the scene (copies count from 0)
-int objectsAmount(Scene *scene, int objectId) {
-	int amount = -1;
-	do {
-		amount++;
-	} while (scene->findVisibleObject(objectId, amount));
-	return amount;
-}
-
 // CScene::AddAni(scene, ani, 0) (122E60): the copy id is the number of objects with that id
 void addAniCopy(Scene *scene, AniObject *ani) {
-	ani->_copyId = objectsAmount(scene, ani->_id);
-	scene->addAni(ani, true);
+	scene->addAni(ani, false);
 }
 
-// CScene::FindVisibleObjectAllCopy (1235B0): pictures, selections, animations with the id
-void findVisibleObjectAllCopy(Scene *scene, int objectId, Common::Array<GameObject *> &result) {
+// CScene::FindVisibleObjectAllCopy (1235B0): pictures, selections, animations, grids with the id
+void findVisibleObjectAllCopy(Scene *scene, int objectId, Common::Array<VisibleObject *> &result) {
 	for (PictureObject *picture : scene->_pictureObjects) {
-		if (picture->_id == objectId)
-			result.push_back(picture);
-	}
-	for (PictureObject *picture : scene->_roamingPictures) {
 		if (picture->_id == objectId)
 			result.push_back(picture);
 	}
@@ -85,10 +68,18 @@ void findVisibleObjectAllCopy(Scene *scene, int objectId, Common::Array<GameObje
 		if (selection->_id == objectId)
 			result.push_back(selection);
 	}
-	const Common::Array<AniObject *> &anis = scene->_roamingObjects.empty() ? scene->_aniObjects : scene->_renderableAnis;
-	for (AniObject *ani : anis) {
+	for (AniObject *ani : scene->_aniObjects) {
 		if (ani->_id == objectId)
 			result.push_back(ani);
+	}
+	// the roaming map is walked last (the ones the scene owns are listed already)
+	for (GridObject *grid : scene->_gridObjects) {
+		if (grid->_id == objectId)
+			result.push_back(grid);
+	}
+	for (VisibleObject *object : scene->_roamingObjects) {
+		if (object->_id == objectId && Common::find(result.begin(), result.end(), object) == result.end())
+			result.push_back(object);
 	}
 }
 
@@ -102,42 +93,14 @@ Movement *firstMovement(AniObject *ani) {
 	return first;
 }
 
-// Command type of the Android build (the "cmd" of objhints.xml, CCommand +32), as in the queues
-// (renames/command_kinds.csv, docs/command-kinds.md); -1 when the engine has no kind for it
+// The command type of objhints.xml (CCommand +32) as our kind, -1 for none
 int commandKind(int androidType) {
-	switch (androidType) {
-	case 1:
-		return kCmdShow;
-	case 2:
-		return kCmdHide;
-	case 3:
-		return kCmdStartMovement;
-	case 5:
-		return kCmdMessage;
-	case 6:
-		return kCmdSetScene;
-	case 7:
-		return kCmdSound;
-	case 9:
-		return kCmdStartSliding;
-	case 12:
-		return kCmdUser;
-	case 14:
-		return kCmdAddInvItem;
-	case 15:
-		return kCmdRemoveInvItem;
-	case 20:
-		return kCmdSetFlags;
-	case 22:
-		return kCmdPause;
-	case 24:
-		return kCmdQueue;
-	case 25:
-		return kCmdSetStatic;
-	default:
+	const int kind = commandKindFromOriginal(androidType);
+	if (kind == kCmdNone) {
 		warnOnce("CObjHelperHint: the command type of objhints.xml has no kind in the engine");
 		return -1;
 	}
+	return kind;
 }
 
 } // End of anonymous namespace
@@ -241,7 +204,7 @@ void ObjHelperManager::init(const char *path) {
 		warning("Could not read %s", path);
 		return;
 	}
-	const XmlNode &root = document->first();
+	const XmlNode &root = *document->first();
 	_action = root.attrInt("action", 0);
 	_zone = root.attrInt("zone", 0);
 	_leftBorder = root.attrInt("leftBorder", 0);
@@ -268,7 +231,7 @@ void ObjHelperManager::init(const char *path) {
 		helper.init(node);
 		uint32 key = 0;
 		if (name == "SCENE_INFO")
-			key = findId(node.attrStr("scene", ""));
+			key = g_ngi->_gameProject->_objectIds.find(node.attrStr("scene", ""));
 		// std::map::insert: an entry that exists stays
 		if (!_helpers.contains(key))
 			_helpers[key] = helper;
@@ -277,14 +240,16 @@ void ObjHelperManager::init(const char *path) {
 }
 
 // CObjHelperManager::GetSavePath (160F48): the path of the saves (CPathManager) and "objhelper.sav"
-Common::String ObjHelperManager::getSavePath() const {
-	warnOnce("CObjHelperManager::GetSavePath: CPathManager is not ported, only the file name is given");
-	return "objhelper.sav";
+Common::String ObjHelperManager::getSavePath(bool temp) {
+	return PathManager::savePath(temp) + "/objhelper.sav";
 }
 
 // CObjHelperManager::GetXmlData (1609F0): OBJHELPER with objHelperCount (CXmlSerializer)
-void ObjHelperManager::getXmlData() {
-	warnOnce("CObjHelperManager::GetXmlData: the XML serializer of CGObject::SaveXml is not ported, objhelper.sav is not written");
+void ObjHelperManager::getXmlData(Common::String &text) {
+	xmlCreateHeader(text);
+	xmlOpenNodeWithAttr(text, "OBJHELPER");
+	xmlSerializeU32(text, "objHelperCount", _count);
+	xmlCloseNodeWithAttr(text);
 }
 
 // CObjHelperManager::SetXmlData (160E20)
@@ -296,6 +261,17 @@ void ObjHelperManager::setXmlData(const XmlNode &node) {
 	showPipeZone();
 }
 
+// CObjHelperManager::GetXmlData (1609F0), SetXmlData (160E20)
+void ObjHelperManager::syncGame(Common::Serializer &s) {
+	s.syncAsUint16LE(_count);
+	if (s.isLoading()) {
+		hidePipeAction();
+		hidePipeZone();
+		showPipeAction();
+		showPipeZone();
+	}
+}
+
 // CObjHelperManager::IsHitObjHelper (160C0A): circle of the glow width sitting on its bottom edge
 bool ObjHelperManager::isHitObjHelper(Scene *scene, float x, float y) const {
 	if (!_helperAni)
@@ -303,13 +279,13 @@ bool ObjHelperManager::isHitObjHelper(Scene *scene, float x, float y) const {
 	if (!(_helperAni->_flags & 4))
 		return false;
 	// CVisibleObject::GetX / GetY (vtable 96, 100): top left of the texture
-	const Common::Point position = _helperAni->getPosition();
-	const Common::Point size = _helperAni->getSize();
-	const float centerX = static_cast<float>(position.x) + static_cast<float>(size.x) * 0.5f;
-	const float bottom = static_cast<float>(position.y) + static_cast<float>(size.y);
-	const float centerY = bottom - static_cast<float>(size.x) * 0.5f;
+	const Vector2 position = _helperAni->getPositionF();
+	const Vector2 size = _helperAni->getSizeF();
+	const float centerX = position.x + size.x * 0.5f;
+	const float bottom = position.y + size.y;
+	const float centerY = bottom - size.x * 0.5f;
 	const float distance = sqrtf((x - centerX) * (x - centerX) + (y - centerY) * (y - centerY));
-	return distance < static_cast<float>(size.x) * 0.5f;
+	return distance < size.x * 0.5f;
 }
 
 // CObjHelperManager::ShowObjHelperCount (160CD8): no caller in the Android build
@@ -326,7 +302,7 @@ void ObjHelperManager::updateObjHelperCount() {
 void ObjHelperManager::showObjHelperActionMessage() {
 	hidePipeAction();
 	hidePipeZone();
-	warnOnce("CHelp::Show (CObjHelperManager::ShowObjHelperActionMessage): CHelp is not ported");
+	g_ngi->_help->show();
 }
 
 // CObjHelperManager::ShowObjHelperZoneMessage (160E94): no caller in the Android build
@@ -337,8 +313,7 @@ void ObjHelperManager::showObjHelperZoneMessage(Scene *scene) {
 		_count = count - zone;
 		hidePipeZone();
 		hidePipeAction();
-		if (g_ngi->_objHelperHint)
-			g_ngi->_objHelperHint->showObjHelperHint(scene);
+		g_ngi->_objHelperHint->showObjHelperHint(scene);
 	}
 }
 
@@ -391,7 +366,7 @@ void ObjHelperManager::showObjHelper(Scene *scene) {
 		addAniCopy(scene, _helperAni);
 		const int type = _helperType;
 		if (type == 0) {
-			_helperAni->setPosition(Common::Point(static_cast<int>(helper.getX()), static_cast<int>(helper.getY())));
+			_helperAni->setPositionF(helper.getX(), helper.getY());
 			scene->runQueueWithAni(side == 0 ? QU_OBJHELPER_STARTBEARDED_UPDOWN : QU_OBJHELPER_STARTBEARDED_UPDOWN_MIRROR, _helperAni, 3);
 			_helperAni->_flags |= 4;
 			return;
@@ -422,7 +397,7 @@ void ObjHelperManager::showObjHelper(Scene *scene) {
 			side = newSide;
 		const float x3 = helper.getX();
 		helper.getOffset(offsetX, offsetY);
-		_helperAni->setPosition(Common::Point(static_cast<int>(x3), static_cast<int>(offsetY)));
+		_helperAni->setPositionF(x3, offsetY);
 		scene->runQueueWithAni(QU_OBJHELPER_STARTBEARDED + side, _helperAni, 3);
 		_helperAni->_flags |= 4;
 	}
@@ -488,12 +463,12 @@ void ObjHelperHint::init(const char *path) {
 		warning("Could not read %s", path);
 		return;
 	}
-	const XmlNode &root = document->first();
+	const XmlNode &root = *document->first();
 	for (uint i = 0; i < root.childCount(); i++) {
 		const Common::String name = root[i].name();
 		if (name == "OBJ") {
-			Item item;
-			item.objectId = findId(root[i].attrStr("id", ""));
+			ObjHelperHintItem item;
+			item.objectId = g_ngi->_gameProject->_objectIds.find(root[i].attrStr("id", ""));
 			item.command = root[i].attrInt("cmd", 14);
 			_items.push_back(item);
 		}
@@ -503,10 +478,10 @@ void ObjHelperHint::init(const char *path) {
 
 // CObjHelperHint::CheckHintable (1603D4)
 bool ObjHelperHint::checkHintable(Interact *interaction) {
-	for (const Item &item : _items) {
+	for (const ObjHelperHintItem &item : _items) {
 		if (interaction->_objectId == item.objectId) {
 			const int kind = commandKind(item.command);
-			if (interaction->_messageQueue && kind != -1 && interaction->_messageQueue->getCommandNumByType(kind) != -1)
+			if (interaction->_messageQueue && interaction->_messageQueue->isCommand(kind, false))
 				return true;
 		}
 	}
@@ -520,15 +495,15 @@ void ObjHelperHint::initAniObjs(Scene *scene) {
 	for (Interact *interaction : interactions) {
 		if (!checkHintable(interaction))
 			continue;
-		GameObject *object = interaction->getObject();
+		VisibleObject *object = interaction->getObject();
 		if (!object)
 			continue;
-		Common::Array<GameObject *> targets;
+		Common::Array<VisibleObject *> targets;
 		findVisibleObjectAllCopy(scene, object->_id, targets);
-		for (GameObject *target : targets) {
-			// ordered by object address; one already in the map keeps its glow (the original loses it)
+		for (VisibleObject *target : targets) {
+			// the original orders by object address (D890: creation number); one already in the map keeps its glow
 			uint pos = 0;
-			while (pos < _aniObjs.size() && reinterpret_cast<uintptr>(_aniObjs[pos].object) < reinterpret_cast<uintptr>(target))
+			while (pos < _aniObjs.size() && _aniObjs[pos].object->_serial < target->_serial)
 				pos++;
 			if (pos < _aniObjs.size() && _aniObjs[pos].object == target)
 				continue;
@@ -537,7 +512,8 @@ void ObjHelperHint::initAniObjs(Scene *scene) {
 				return;
 			}
 			AniObject *ani = new AniObject(_template);
-			ani->setCenter(target->getCenter());
+			const Vector2 center = target->getCenterF();
+			ani->setCenterF(center.x, center.y);
 			HintAni entry;
 			entry.object = target;
 			entry.ani = ani;
@@ -579,7 +555,7 @@ void ObjHelperHint::checkObjHelperHint(Scene *scene) {
 		for (const HintAni &entry : _aniObjs) {
 			if (!(entry.object->_flags & 4))
 				entry.ani->stopMovement();
-			if (entry.ani->_movement)
+			if (entry.ani->currMovement())
 				allStopped = false;
 			else
 				entry.ani->_flags &= ~4;

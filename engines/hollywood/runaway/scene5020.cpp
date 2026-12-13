@@ -19,9 +19,9 @@
  *
  */
 
-#include "common/file.h"
 #include "common/util.h"
 #include "hollywood/runaway/scene5020.h"
+#include "hollywood/runaway/video.h"
 
 namespace Hollywood {
 namespace {
@@ -116,7 +116,11 @@ void Scene5020::applyCustomHotspotState() {
 }
 
 float Scene5020::actorHeight() const {
-	return _position.y * -0.140845075f + 264.225342f;
+	// Native 0x473320 scales along X, with extra depth beside the trap door.
+	float height = _position.x * -0.140845075f + 264.225342f;
+	if (walkZone() == 3)
+		height -= (398 - _position.y) * 2;
+	return height;
 }
 
 void Scene5020::setupActorDepth(RunawayActor::RenderParams &params) const {
@@ -229,7 +233,7 @@ void Scene5020::startRescueFilm() {
 	for (uint i = 0; i < ARRAYSIZE(escape); ++i) {
 		_filmCommands.push_back(escape[i]);
 	}
-	if (Common::File::exists("DATAVC00.000")) {
+	if (RunawayVideo::usesGogLayout()) {
 		// GOG removes the CD portrait frames and keeps three separate stills
 		// inside the movie. The remaining action retains its original timing.
 		for (uint i = 0; i < _filmCommands.size(); ++i) {

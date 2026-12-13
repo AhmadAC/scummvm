@@ -28,7 +28,9 @@
 
 #include "hollywood/debug.h"
 #include "hollywood/runaway/audio.h"
+#include "hollywood/runaway/engine.h"
 #include "hollywood/runaway/graphics.h"
+#include "hollywood/runaway/ios.h"
 
 namespace Hollywood {
 
@@ -59,22 +61,34 @@ void RunawayAudio::setChapter(byte chapter) {
 	_chapter = chapter;
 }
 
-uint32 RunawayAudio::play(const char *archive, uint16 cue, uint tableCount, bool pairedTables,
-		byte flags, Audio::Mixer::SoundType type, SoundChannel &channel, byte volume, bool loop, uint rate, const Common::Point *position) {
-	channel.stop();
+static Audio::SeekableAudioStream *openPCSound(const char *archive, uint16 cue, uint tableCount,
+		bool pairedTables, byte flags, uint rate) {
 	const uint headerSize = tableCount * (pairedTables ? 8 : 4);
 	Common::File *file = new Common::File();
 	if (cue >= tableCount - (pairedTables ? 0 : 1) || !file->open(archive) || file->size() < headerSize) {
 		warning("Runaway: cannot read %s cue %u", archive, cue);
 		delete file;
-		return 0;
+		return nullptr;
 	}
 	file->seek(cue * 4);
-	const uint32 start = file->readUint32LE();
+	uint32 start = file->readUint32LE();
 	uint32 size;
 	if (pairedTables) {
 		file->seek((tableCount + cue) * 4);
 		size = file->readUint32LE();
+		const uint16 readyCue = 248;
+		if ((cue == readyCue || cue == readyCue + 1) && !strcmp(archive, "DATAACA0.000")) {
+			// The English dub puts "Ready..." and "No need to put any more gunpowder on it."
+			// in one recording. The following cue contains only 14 ms of silence.
+			const uint32 combinedSize = 50231;
+			file->seek((tableCount + readyCue) * 4);
+			if (file->readUint32LE() == combinedSize && file->readUint32LE() == 228) {
+				const uint32 readySize = 12800; // 800 ms, in the pause after "Ready...".
+				file->seek(readyCue * 4);
+				start = file->readUint32LE() + (cue == readyCue ? 0 : readySize);
+				size = cue == readyCue ? readySize : combinedSize - readySize;
+			}
+		}
 	} else {
 		const uint32 end = file->readUint32LE();
 		size = end > start ? end - start : 0;
@@ -84,22 +98,37 @@ uint32 RunawayAudio::play(const char *archive, uint16 cue, uint tableCount, bool
 			size > file->size() - start || size % frameSize) {
 		warning("Runaway: invalid %s cue %u range", archive, cue);
 		delete file;
-		return 0;
+		return nullptr;
 	}
 	Common::SeekableReadStream *stream = new Common::SeekableSubReadStream(file, start, start + size, DisposeAfterUse::YES);
 	Audio::SeekableAudioStream *pcm = Audio::makeRawStream(stream, rate, flags, DisposeAfterUse::YES);
 	if (!pcm) {
 		delete stream;
-		return 0;
+		return nullptr;
 	}
-	Audio::AudioStream *playback = loop ? Audio::makeLoopingAudioStream(pcm, 0) : pcm;
-	// Retail 0x408120 sets DirectSound's rolloff to 0.0005, with a
-	// minimum distance of 1. Positions and the listener share world units.
-	channel.play(_mixer, type, playback, volume, _museum ? nullptr : position, _listenerX, 0.0005f);
 	const uint32 duration = (uint64)size * 1000 / (rate * frameSize);
 	debugC(1, kDebugResources, "Runaway audio: %s cue %u, %u Hz, %u-bit %s, %u ms, offset=%u size=%u",
 		archive, cue, rate, (flags & Audio::FLAG_16BITS) ? 16 : 8,
 		(flags & Audio::FLAG_STEREO) ? "stereo" : "mono", duration, start, size);
+	return pcm;
+}
+
+uint32 RunawayAudio::play(const char *archive, uint16 cue, uint tableCount, bool pairedTables,
+		byte flags, Audio::Mixer::SoundType type, SoundChannel &channel, byte volume, bool loop, uint rate, const Common::Point *position) {
+	channel.stop();
+	const RunawayIOSResources *ios = RunawayEngine::getIOSResources();
+	Audio::SeekableAudioStream *pcm = ios ? ios->openSound(archive, cue, pairedTables) :
+		openPCSound(archive, cue, tableCount, pairedTables, flags, rate);
+	if (!pcm) {
+		if (ios)
+			warning("Runaway: cannot read iOS %s cue %u", archive, cue);
+		return 0;
+	}
+	const uint32 duration = pcm->getLength().msecs();
+	Audio::AudioStream *playback = loop ? Audio::makeLoopingAudioStream(pcm, 0) : pcm;
+	// Retail 0x408120 sets DirectSound's rolloff to 0.0005, with a
+	// minimum distance of 1. Positions and the listener share world units.
+	channel.play(_mixer, type, playback, volume, _museum ? nullptr : position, _listenerX, 0.0005f);
 	return duration;
 }
 
@@ -194,12 +223,12 @@ uint32 RunawayAudio::playSpeech(uint16 sample, bool global) {
 		Audio::Mixer::kSpeechSoundType, _speech, Audio::Mixer::kMaxChannelVolume, false, 16000, &position);
 }
 
-void RunawayAudio::playBackgroundSpeech(uint16 sample, byte channel) {
+uint32 RunawayAudio::playBackgroundSpeech(uint16 sample, byte channel, const Common::Point *position) {
 	assert(channel < ARRAYSIZE(_effects));
 	_effectVolumeBase[channel] = kSpeechVolumeBase;
 	const Common::String archive = Common::String::format("DATAACA%u.000", _chapter);
-	play(archive.c_str(), sample, 6000, true, Audio::FLAG_UNSIGNED,
-		Audio::Mixer::kSpeechSoundType, _effects[channel], Audio::Mixer::kMaxChannelVolume, false, 16000);
+	return play(archive.c_str(), sample, 6000, true, Audio::FLAG_UNSIGNED,
+		Audio::Mixer::kSpeechSoundType, _effects[channel], Audio::Mixer::kMaxChannelVolume, false, 16000, position);
 }
 
 void RunawayAudio::setSpeechVolume(byte volume) {

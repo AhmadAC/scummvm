@@ -72,8 +72,8 @@ public:
 	void run(double elapsedTime);
 	void handleInput(NancyInput &input);
 
-	// Tells the records that the game is about to be saved
-	void onSave();
+	// Tells the records that the game is about to be saved under the given name
+	void onSave(const Common::String &saveName);
 
 	// Tells the records that the scene is being left, while the game goes on.
 	// They use it to undo what they did to the rest of the game, the UI for one.
@@ -177,7 +177,7 @@ public:
 	void onGraphNodeChanged(GraphNode *node);
 	void applyGraphNodeChanges();
 
-	// Runs another script as a part of this scene. From Nancy21 on, a script
+	// Runs another script as a part of this scene. From Nancy20 on, a script
 	// that the scene already included is left out, since scripts include each
 	// other, e.g. ThemeManager_SC and ThemeControls_SC in Nancy22.
 	bool include(const Common::String &name);

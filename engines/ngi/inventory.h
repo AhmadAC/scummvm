@@ -29,6 +29,10 @@
 #include "ngi/utils.h"
 #include "ngi/xmlnode.h"
 
+namespace Common {
+class Serializer;
+}
+
 namespace NGI {
 
 class Scene;
@@ -49,6 +53,12 @@ struct InventoryPoolItem {
 };
 
 typedef Common::Array<InventoryPoolItem> InventoryPoolItems;
+
+/** InvState of CInventoryItem::SetState (108CC0) and CInventory::SetItemsState (109302) */
+enum InvState {
+	kInvStateNormal = 0,
+	kInvStateSelected = 1 // the selected picture is drawn
+};
 
 class InventoryData : public CObject {
  protected:
@@ -151,15 +161,23 @@ public:
 	/** CInventoryItem::Init: colors and fonts come from the INVENTORY node (CInventory::Init) */
 	void init(const XmlNode &node, const BitmapFont *counterFont, const XmlColor &counterColor, const BitmapFont *textFont, const XmlColor &textColor,
 			float scaleSpeed, float maxScale, float minScale, bool autoCombine, const XmlVector2 &cursorOfs, PictureObject *itemPicture);
+	/** CInventoryItem::GetXmlData (108130) */
+	void getXmlData(Common::String &text) const;
 	/** CInventoryItem::SetXmlData: "counter" and "presentDelay" */
 	void setXmlData(const XmlNode &node);
+	/** CInventoryItem::CleanXml (1080B2): no counter */
+	void cleanXml() { _counter = 0; }
+	/** CInventoryItem::Load (1080B8) and Unload (1080D8): the pictures */
+	using CObject::load;
+	uint load();
+	uint unload();
 	/** CInventoryItem::OnUpdate: the queue and the growing of the picture when an item is added */
 	void onUpdate(uint32 elapsed);
 
-	void setPos(int x, int y);
-	Common::Point getPos() const;
-	void setCenter(Common::Point center);
-	Common::Point getCenter() const;
+	void setPos(float x, float y);
+	Vector2 getPos() const;
+	void setCenter(float x, float y);
+	Vector2 getCenter() const;
 	/** CInventoryItem::GetSize: the size of the picture without the scale of the item */
 	void getSize(float &width, float &height) const;
 	bool hit(float x, float y) const;
@@ -167,7 +185,7 @@ public:
 	void onMouseMove(uint32 id, float x, float y);
 	void setCounter(int counter);
 	void addCounter(int delta);
-	void setState(int state) { _state = state; }
+	void setState(InvState state) { _state = state; }
 	void render(float scrollX, float scrollY, bool printCounter);
 	void renderName();
 	uint getNumAssemblies() const { return _isPartOf.size(); }
@@ -210,25 +228,30 @@ public:
 	XmlColor _textColor; // +140
 	bool _autoCombine = false; // +156
 	bool _addNext = true; // +157
-	int _state = 0; // +160: 1 draws the selected picture (CInventory::SetItemsState)
+	InvState _state = kInvStateNormal; // +160: InvState
 	int _presentDelay = 0; // +164: grows while the item is in the inventory
-	bool _warnedFont = false;
 };
 
 /** CInventory: the inventory bar scene (id 0, inventory.xml); Windows games use Inventory2 */
 class Inventory : public Scene {
 public:
-	Inventory();
+	/** CInventory::CInventory (108CC8): CScene::CScene with the scene 0 and its document; owned */
+	explicit Inventory(XmlNode *document);
 	~Inventory() override;
 
-	/** CInventory::Init: items, sounds and assembly pictures of the INVENTORY node */
+	/** CInventory::Init (10B408): CScene::Init, then the INVENTORY node: items, sounds, assembly */
+	using GameObject::init;
 	void init();
 	/** CInventory::SetXmlData: the saved state of the items ("counter", "presentDelay") */
-	void setXmlData(const XmlNode &node);
-	/** CInventory::CleanXml */
-	void cleanXml();
-	/** CInventory::SaveXml (CGObject::SaveXml: the object saves itself to GetSavePath) */
-	void saveXml(bool flag);
+	void setXmlData(const XmlNode &node) override;
+	/** CInventory::GetXmlData (108304) and SetXmlData for the savegames: the items, the assemblies */
+	void syncGame(Common::Serializer &s);
+	/** CInventory::CleanXml (10BC40): CScene::CleanXml, the counters of the items, no visible items */
+	void cleanXml() override;
+	/** CInventory::GetSavePath (1081FC): the controller's file, else inventory.sav */
+	Common::String getSavePath(bool temp) override;
+	/** CInventory::GetXmlData (108304) */
+	void getXmlData(Common::String &text) override;
 
 	InventoryItem *getItem(uint pictureId) const;
 	InventoryItem *getItemAtPos(float x, float y) const;
@@ -239,10 +262,13 @@ public:
 	void renderBottom();
 	void renderTop();
 	void renderAssembly();
+	/** CInventory::LoadAdditonal (10BC7C) and UnloadAdditonal (10BCB2): the pictures of the items */
+	uint loadAdditional() override;
+	uint unloadAdditional() override;
 	void onShow() override { Scene::onShow(); }
 	void onHide() override;
 	void onStartQueue();
-	void onStopQueue() { _queueRunning = false; }
+	void onStopQueue() { _snapshotTaken = false; }
 	bool onMouseLKeyDown(uint32 id, float x, float y) override;
 	bool onMouseLKeyUp(uint32 id, float x, float y) override;
 	bool onMouseRKeyDown(uint32 id, float x, float y) override;
@@ -262,7 +288,7 @@ public:
 	int getNumVisibleItems() const;
 	int getNumRealItems() const;
 	bool isVisibleItem(InventoryItem *item) const;
-	void setItemsState(int state);
+	void setItemsState(InvState state);
 	void next();
 	void prev();
 	bool setItemVisible(InventoryItem *item, bool flag);
@@ -320,10 +346,6 @@ public:
 	bool _autoCombine = false; // +516
 	bool _clearOnHide = true; // +517
 	int _mode = 0; // +520
-	/** CGObject +5: set while a queue of the scene runs */
-	bool _queueRunning = false;
-	/** CScene +76: the document of inventory.xml, owned; its first child is the INVENTORY node */
-	Common::ScopedPtr<XmlNode> _xmlDocument;
 };
 
 } // End of namespace NGI

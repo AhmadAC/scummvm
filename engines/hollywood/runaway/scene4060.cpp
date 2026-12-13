@@ -20,6 +20,7 @@
  */
 
 #include "common/util.h"
+#include "engines/achievements.h"
 #include "hollywood/runaway/scene4060.h"
 #include "hollywood/runaway/strings.h"
 
@@ -594,7 +595,7 @@ void Scene4060::finishCustomAnimation(uint16 action) {
 		if (_museum.sawCode == 1) {
 			say(38, 2);
 		} else {
-			walkTo(Common::Point(1474, 312), 5, true);
+			walkTo(Common::Point(1474, 312), 5, false, true);
 			deferMuseumAction(475);
 		}
 		updateMaps();
@@ -659,6 +660,7 @@ void Scene4060::finishCustomAnimation(uint16 action) {
 	case 322: // Collect the cup of coffee.
 		_museum.coffeeMachine = 2;
 		pickUp(15, 12, 2);
+		AchMan.setAchievement("com.bulkypix.runaway.011");
 		break;
 	case 450: // Lift the receiver after the introductory line.
 		if (!applyPatch(15)) {
@@ -676,7 +678,8 @@ void Scene4060::finishCustomAnimation(uint16 action) {
 			error("Cannot restore Runaway telephone background");
 		}
 		say(15, 4);
-		walkTo(Common::Point(1440, 271), 7, true);
+		// The reserved route goes around the wall to Brian's hiding place.
+		walkTo(Common::Point(1440, 271), 7, false, true);
 		deferMuseumAction(460);
 		break;
 	case 337: // Show the varnished keypad.
@@ -685,6 +688,7 @@ void Scene4060::finishCustomAnimation(uint16 action) {
 		break;
 	case 338: // Show the fingerprints on the keypad.
 		_museum.keypad = 3;
+		AchMan.setAchievement("com.bulkypix.runaway.008");
 		leaveMuseumRoom(4142, Common::Point(382, 529));
 		break;
 	}
@@ -741,7 +745,8 @@ void Scene4060::finishCustomFilm() {
 		beginRoomAnimation(474, 13, 27, kPhoneHangupFrames, ARRAYSIZE(kPhoneHangupFrames), true, 60);
 		break;
 	case kMuseumExitFilm:
-		leaveMuseumRoom(4100, Common::Point(141, 468));
+		// Native 0x468bba starts the next scene at the scanner, facing north.
+		leaveMuseumRoom(4100, Common::Point(906, 470), 0);
 		break;
 	default:
 		break;
@@ -798,7 +803,7 @@ void Scene4060::setupActorDepth(RunawayActor::RenderParams &params) const {
 }
 
 bool Scene4060::usesAlternateActor() const {
-	return false;
+	return _game == kRunawayFullGame;
 }
 
 int Scene4060::sceneViewportYOffset() const {

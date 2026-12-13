@@ -63,6 +63,9 @@ namespace NGI {
 #define PIC_ARROW_RED 23237
 #define PIC_ARROW_CHAPTER_PRESS 23404
 #define PIC_ACHIEVEMENTS_BGR 23408 // Android: the banner of an achievement
+#define PIC_ACHIEVEMENT_0 23451 // Android: the icon of an achievement that is not reached
+#define PIC_SC_ACHIEVEMENTS_FB_ICON 23470 // Android
+#define PIC_SC_ACHIEVEMENT_FB_ICON 23473 // Android
 #define MOV_ARROW_UP 23236
 #define MOV_ARROW_CHAPTER 23403
 #define SND_CMN_080 23238
@@ -243,6 +246,14 @@ namespace NGI {
 #define PIC_MAP_H37 5391
 #define PIC_MAP_H38 5392
 #define PIC_TTL_CREDITS 5172
+#define PIC_TTL_CREDITS_1 23005 // Android
+#define PIC_TTL_CREDITS_2 23006 // Android
+#define PIC_TTL_CREDITS_3 23510 // Android
+#define PIC_SC_TITLES_BGR_DN 63274 // Android
+#define PIC_SC_TITLES_BGR_DN_IOS 28113 // Android
+#define PIC_SC_TITLES_BGR_UP 23527 // Android
+#define PIC_SC_TITLES_BGR_UPFB 23528 // Android
+#define QU_TTL_EXIT 28071 // Android
 #define QU_INTR_STARTINTRO 5133
 #define SC_1 301
 #define SC_2 302
@@ -282,10 +293,18 @@ namespace NGI {
 #define SC_36 2070
 #define SC_37 2071
 #define SC_38 2072
+#define SC_ACHIEVEMENTS 23452 // Android
+#define SC_ACHIEVEMENT 23460 // Android
 #define SC_HELP 10002 // Android
 #define SC_LIFT 10003 // Android
 #define SC_NOTEBOOK 10005 // Android
 #define SC_CATALOG 10008 // Android
+#define SC_SAVELOAD 10000 // Android
+#define SC_YESNO 10001 // Android
+#define SC_TEST 903 // Android
+#define SC_REVIEW 10007 // Android
+#define SC_FB_FRIENDS 10010 // Android
+#define SC_INFO 10011 // Android
 #define SC_CHAPTER 10006 // Android
 #define SC_TUTORIAL 11000 // Android
 #define SC_COMMON 321
@@ -300,6 +319,7 @@ namespace NGI {
 #define SC_LDR 635
 #define SC_MAINMENU 4620
 #define SC_MAP 5222
+#define SC_SPLASH 2 // Android
 #define SC_TITLES 5166
 #define SND_CMN_015 3139
 #define SND_CMN_031 3516
@@ -1728,17 +1748,22 @@ namespace NGI {
 
 // Final scene
 #define ANI_FIN_COIN 5014
+#define ANI_FN3_HAND3 5036 // Android
 #define MSG_FIN_ENDFINAL 5109
 #define MSG_FIN_GOTO2 5024
 #define MSG_FIN_GOTO3 5071
 #define MSG_FIN_GOTO4 5075
 #define MSG_FIN_STARTFINAL 5025
 #define MSG_FN4_STARTMUSIC 5356
+#define MV_FNHND3_SHOWHMR 5040 // Android
 #define QU_FIN1_FALLCOIN 5018
 #define QU_FIN1_TAKECOIN 5023
 #define QU_FN2_DOFINAL 5066
 #define QU_FN3_DOFINAL 5072
 #define QU_FN4_DOFINAL 5108
+#define SND_FIN_032 5107 // Android
+#define SND_MUS_16 63293 // Android
+#define SND_MUS_17 63294 // Android
 #define ST_FCN_NORM 5017
 
 // Debug scene
@@ -1783,6 +1808,7 @@ namespace NGI {
 #define PIC_SCD_38 2228
 #define PIC_SCD_FIN 5026
 #define PIC_SCD_SEL 734
+#define PIC_SCD_BGR 63224 // Android
 
 } // End of namespace NGI
 
@@ -1912,6 +1938,8 @@ namespace NGI {
 #define TrubaLeft_fin 23274
 #define SC_CONFIRMATION 23496
 #define SC_OPTIONS 10009
+#define PIC_OPT_BGR 23514 // Android
+#define PIC_OPT_BGR_IOS 28116 // Android
 
 // Android: names of obj.h that the ported controllers use
 #define QU_EGTR_FATASK 5334
@@ -2031,5 +2059,11 @@ namespace NGI {
 #define ST_23M_CND_7 23100
 #define ST_23M_CND_8 23101
 #define ST_23M_CND_9 23102
+
+// Android: names of obj.h that the ported controllers use
+#define PIC_FB_ICON1 28107
+#define PIC_FB_ICON2 28108
+#define PIC_FB_ICON3 28109
+#define PIC_FRIENDS_NO 28121
 
 #endif /* NGI_CONSTANTS_H */

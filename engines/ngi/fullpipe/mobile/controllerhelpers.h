@@ -26,6 +26,7 @@ namespace NGI {
 
 class AniObject;
 class Command;
+class GuiElement;
 class Interact;
 class MessageQueue;
 class Scene;
@@ -48,6 +49,7 @@ Command *setSceneCommand(int sceneId, int entranceId, const char *scene, const c
 bool isState(const char *object, const char *state);
 /** CSoundManager::IsPlayed */
 bool isSoundPlayed(int soundId);
+void attenuateSound(int soundId, float volume, float pan);
 /** FindQueue + CMessageQueue::CMessageQueue(CMessageQueue *): the copy of the queue of the scene */
 MessageQueue *copyQueue(Scene *scene, int queueId);
 
@@ -58,11 +60,21 @@ Command *createMouseCommand(Scene *scene, float x, float y, int objectId);
 /** the object id in the game project (Android obj.h differs from constants.h, e.g. ST_LBN_*) */
 int projectId(const char *name);
 
+/** CGame::DoSetScene: the scene that SetScene asked for is entered now, not at the frame end */
+void doSetScene();
+/** CRender::DrawQuad: a black quad over the whole screen, the wide margins too */
+void dimScreen(float opacity);
+
+/** CGuiManager::GetElement (1469C6) of the scene; null when missing (crash guard, D1601) */
+GuiElement *sceneGuiElement(Scene *scene, const char *id);
+
+/** CBehaviorController::EnableSound (F3696) of the behavior controller of the current scene */
+void enableSound(int soundId, bool enable);
+
 // placeholders of subsystems that are not ported
 void warnOnce(const char *what);
 void setSaving(bool allowed); // CBaseSettings::SetSaving
 void unlockCatalogItem(const char *item); // CCatalogManager::UnlockItem
-void enableSound(int soundId, bool enable); // CBehaviorController::EnableSound
 Interact *findInteractionUnderCursor(); // CInteractionController (106D94)
 void runInteractionWithMouse(const char *name, float x, float y); // CFPController (14D5E0)
 void setInteractionWeight(const char *name, int weight); // CInteractionController::SetVes (106DC8)

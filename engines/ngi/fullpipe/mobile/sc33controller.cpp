@@ -60,7 +60,7 @@ Sc33Controller::~Sc33Controller() {
 void Sc33Controller::onHandleDown() {
 	MessageQueue *queue = _scene->findMessageQueue(QU_SC33_STARTWATER);
 	if (queue && !_scene->isQueueRunning(QU_SC33_STARTWATER)) {
-		if (!_jettie->_movement && !_jettie->getMessageQueue())
+		if (!_jettie->currMovement() && !_jettie->getMessageQueue())
 			queue->run(3);
 	}
 }
@@ -70,19 +70,19 @@ void Sc33Controller::turnVent(AniObject *vent) {
 	if (vent->_copyId == 2) {
 		if (isState(sO_Mug, sO_In_33_OnTap)) {
 			if (_scene->findMessageQueue(QU_SC33_MUGFALL))
-				_scene->runQueueWithAni(QU_SC33_MUGFALL, _mug, 2);
+				_scene->runQueueObject(_scene->findMessageQueue(QU_SC33_MUGFALL), _mug, 2);
 		}
 	}
-	if (vent->_statics->_staticsId == ST_VNT33_DOWN)
+	if (vent->currStatics()->_id == ST_VNT33_DOWN)
 		vent->startMovement(MV_VNT33_TURNR, 0, -1);
-	else if (vent->_statics->_staticsId == ST_VNT33_RIGHT)
+	else if (vent->currStatics()->_id == ST_VNT33_RIGHT)
 		vent->startMovement(MV_VNT33_TURND, 0, -1);
 	_ventOpen[vent->_copyId] = !_ventOpen[vent->_copyId];
 }
 
 // CSc33Controller::OnClickVent (191934)
 void Sc33Controller::onClickVent(AniObject *vent) {
-	if (vent->_movement)
+	if (vent->currMovement())
 		return;
 	turnVent(vent);
 	switch (vent->_copyId) {
@@ -113,7 +113,7 @@ void Sc33Controller::onClickVent(AniObject *vent) {
 
 // CSc33Controller::TestKubikVents (1919EC)
 void Sc33Controller::testKubikVents() {
-	const int x = _kubik->getPosition().x;
+	const int x = static_cast<int>(_kubik->getPositionF().x);
 	for (int i = 0; i < 9; i++) {
 		if (((_kubikX - _ventX[i]) ^ (x - _ventX[i])) < 0 && _ventOpen[i] != _ventTarget[i])
 			turnVent(_scene->findAniObjectById(ANI_VENT_33, i));
@@ -134,10 +134,10 @@ void Sc33Controller::onPour() {
 	builder.setMessageQueue(queue);
 	int movementId = MV_JTI33_FLOW;
 	if (_mug->_flags & 4) {
-		if (_mug->_statics->_staticsId == ST_MUG33_EMPTY) {
+		if (_mug->currStatics()->_id == ST_MUG33_EMPTY) {
 			if (!isState(sO_Mug, sO_In_33_OnTap) && !isState(sO_Mug, sO_In_33_OnFloor))
 				movementId = MV_JTI33_POUR;
-		} else if (_mug->_statics->_staticsId == ST_MUG33_FULL) {
+		} else if (_mug->currStatics()->_id == ST_MUG33_FULL) {
 			movementId = MV_JTI33_POURFULL;
 		}
 	}
@@ -164,8 +164,7 @@ void Sc33Controller::onShow() {
 		}
 		AniObject *tumba = _scene->findAniObjectById(ANI_SC33_TUMBA, 0);
 		tumba->setStatic(ST_SC33_TUMBA_STATE1, false);
-		tumba->setPosition(Common::Point(289, 427));
-		tumba->_z = 40;
+		tumba->setOldAniPos(289, 427, 40);
 	}
 	_marginY = 200;
 	_marginX = 300;
@@ -182,11 +181,11 @@ void Sc33Controller::onShow() {
 	if (!(_mug->_flags & 4)) {
 		if (isState(sO_Mug, sO_In_33_OnTap)) {
 			_mug->setStatic(ST_MUG33_EMPTY, false);
-			_mug->setCenter(Common::Point(652, 65));
+			_mug->setCenterF(652.0f, 65.0f);
 			_mug->_flags |= 4;
 		} else if (isState(sO_Mug, sO_In_33_OnFloor)) {
 			_mug->setStatic(ST_MUG33_FALL, false);
-			_mug->setCenter(Common::Point(653, 531));
+			_mug->setCenterF(653.0f, 531.0f);
 			_mug->_flags |= 4;
 		}
 	}
@@ -199,10 +198,10 @@ void Sc33Controller::onShow() {
 	}
 	if (isState(sO_Cube, sO_In_33)) {
 		MessageQueue *queue = copyQueue(_scene, QU_KBK33_START);
-		_scene->runQueueObject(queue, nullptr, 3);
+		_scene->runQueue(queue, 3);
 	}
 	for (int i = 0; i != 9; i++)
-		_ventX[i] = _scene->findAniObjectById(ANI_VENT_33, i)->getPosition().x;
+		_ventX[i] = static_cast<int>(_scene->findAniObjectById(ANI_VENT_33, i)->getPositionF().x);
 	if (g_ngi->lift().isButtonEnabled(sO_Level6)) {
 		_scene->_behaviorController->disableAllMusic();
 		enableSound(SND_MUS_19, true);
@@ -217,7 +216,7 @@ void Sc33Controller::onHide() {
 	}
 	for (int i = 0; i != 9; i++) {
 		AniObject *vent = _scene->findAniObjectById(ANI_VENT_33, i);
-		if (vent && vent->_movement)
+		if (vent && vent->currMovement())
 			vent->stopMovement();
 	}
 	FPController::onHide();
@@ -227,7 +226,7 @@ void Sc33Controller::onHide() {
 int Sc33Controller::getCursorType(float x, float y) {
 	if (!controllerRunsSceneLogic())
 		return FPController::getCursorType(x, y);
-	GameObject *hit = g_ngi->_inputController->getInteractHitObject();
+	VisibleObject *hit = g_ngi->_inputController->getInteractHitObject();
 	if (hit && ((uint16)hit->_id == ANI_VENT_33 || hit == _mug))
 		return 1;
 	return FPController::getCursorType(x, y);
@@ -246,11 +245,11 @@ void Sc33Controller::onUpdate(uint32 elapsed) {
 	if (_kubik)
 		testKubikVents();
 	if (_tryInteract) {
-		if (!hero()->getMessageQueue() && !hero()->_movement && !_jettie->getMessageQueue() && !_jettie->_movement) {
-			if (_mug->_statics->_staticsId == ST_MUG33_EMPTY) {
+		if (!hero()->getMessageQueue() && !hero()->currMovement() && !_jettie->getMessageQueue() && !_jettie->currMovement()) {
+			if (_mug->currStatics()->_id == ST_MUG33_EMPTY) {
 				Interact *interact = getGameLoaderInteractionController()->findInteractionByName("INT_362");
 				getGameLoaderInteractionController()->tryStartInteract(_scene, interact);
-			} else if (_mug->_statics->_staticsId == ST_MUG33_FULL) {
+			} else if (_mug->currStatics()->_id == ST_MUG33_FULL) {
 				Interact *interact = getGameLoaderInteractionController()->findInteractionByName("INT_222");
 				getGameLoaderInteractionController()->tryStartInteract(_scene, interact);
 			}
@@ -265,7 +264,7 @@ bool Sc33Controller::onMouseLKeyUp(uint32 id, float x, float y) {
 		return FPController::onMouseLKeyUp(id, x, y);
 	const bool handled = FPController::onMouseLKeyUp(id, x, y);
 	if (!handled) {
-		GameObject *hit = g_ngi->_inputController->getInteractHitObject();
+		VisibleObject *hit = g_ngi->_inputController->getInteractHitObject();
 		if (hit) {
 			if ((uint16)hit->_id == ANI_VENT_33) {
 				onClickVent(static_cast<AniObject *>(hit));
@@ -305,7 +304,7 @@ void Sc33Controller::onMessage(const Common::String &message, const Common::Stri
 	} else if (message == "MSG_SC33_UPDATEKUBIK") {
 		_kubik = _scene->findAniObjectById(ANI_KUBIK, 0);
 		if (_kubik)
-			_kubikX = _kubik->getPosition().x;
+			_kubikX = static_cast<int>(_kubik->getPositionF().x);
 	} else if (message == "MSG_HIDE_MUG") {
 		_mug->_flags &= ~4;
 	} else if (message == "MSG_SC33_ACTIVATE_USE_CACTUS") {
@@ -314,7 +313,7 @@ void Sc33Controller::onMessage(const Common::String &message, const Common::Stri
 	} else if (message == "MSG_BREAK_GRIT") {
 		if (interactionCommandNum("INT_357") != -1) {
 			AniObject *grit = _scene->findAniObjectById(ANI_GRIT2, 0);
-			if (grit->_movement)
+			if (grit->currMovement())
 				grit->setCurFrame(9, true);
 			else
 				grit->startMovement(MV_GRIT2_FALL, 0, -1);

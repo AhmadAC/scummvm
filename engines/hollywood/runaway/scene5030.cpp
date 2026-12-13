@@ -24,6 +24,7 @@
 #include "common/str-enc.h"
 #include "common/util.h"
 
+#include "engines/achievements.h"
 #include "hollywood/debug.h"
 #include "hollywood/runaway/navigation.h"
 #include "hollywood/runaway/scene5030.h"
@@ -52,7 +53,7 @@ const SceneHotspot kHotspots[] = {
 	{942, 407, 0, {true, true}, {942, 385}},
 	{1215, 542, 7, {true, true}, {1169, 479}},
 	{406, 383, 7, {true, false}, {371, 336}},
-	{1062, 473, 7, {false, false}, {1100, 450}},
+	{1062, 473, 1, {false, false}, {1100, 450}},
 	{1019, 405, 0, {true, true}, {1019, 375}},
 	{1215, 542, 7, {true, true}, {1271, 477}},
 	{1215, 542, 7, {true, true}, {1100, 427}},
@@ -318,11 +319,9 @@ void Scene5030::walkTo(Common::Point target, bool scripted) {
 }
 
 void Scene5030::startWalk(byte facing) {
-	Common::Array<float> scales;
-	scales.push_back(RunawayActor::perspectiveHeight(_position) / 455);
-	for (uint i = 0; i < _walkPath.points().size(); ++i)
-		scales.push_back(RunawayActor::perspectiveHeight(_walkPath.points()[i]) / 455);
-	_walkPath.start(_facing, facing, scales);
+	for (RunawayWalkWaypoint &waypoint : _walkPath.waypoints())
+		waypoint.scale = RunawayActor::perspectiveHeight(waypoint.position) / 455;
+	_walkPath.start(_facing, facing, RunawayActor::perspectiveHeight(_position) / 455);
 	if (!_walkPath.active())
 		arrive();
 }
@@ -883,6 +882,9 @@ void Scene5030::startAction(Action action) {
 		frames = 83;
 		applyPatch(23);
 		break;
+	case kDescribeMovedCooler:
+		waitForSpeech(14, 5, kFinishMoving);
+		break;
 	case kFinishMoving:
 		// The push ends outside the walking mask. Native 0x474ed0 treats
 		// (1156, 468) as zone 5 and walks directly back to the trap door.
@@ -940,7 +942,6 @@ void Scene5030::startAction(Action action) {
 		beginHeadMovement(kLookAtHelmet);
 		break;
 	case kLookAtHelmet:
-		_facing = 4;
 		waitForSpeech(37, 6, kStirHelmet);
 		break;
 	case kStirHelmet:
@@ -984,6 +985,7 @@ void Scene5030::finishAction() {
 		_video.close();
 		_audio.stopEffect();
 		_windowClean = true;
+		AchMan.setAchievement("com.bulkypix.runaway.013");
 		_inventory.soilCloth();
 		if (!loadRoomGraphics())
 			error("Cannot load Runaway sunlit room resources");
@@ -998,8 +1000,9 @@ void Scene5030::finishAction() {
 		_hatchState = kLocked;
 		if (!loadRoomGraphics())
 			error("Cannot rebuild Runaway room after moving the cooler");
-		setPosition(Common::Point(1156, 468), 3);
-		waitForSpeech(14, 5, kFinishMoving);
+		// Native 0x477ea0 turns from the final pushing pose before speaking.
+		setPosition(Common::Point(1156, 468), 7);
+		walkForAction(_position, 3, kDescribeMovedCooler, true);
 	} else if (completed == kDrainCooler) {
 		_ice = kDrained;
 		applyPatch(11);
@@ -1011,6 +1014,7 @@ void Scene5030::finishAction() {
 		if (completed == kPryHatch)
 			sayCue(34, 1);
 	} else if (completed == kEscape) {
+		AchMan.setAchievement("com.bulkypix.runaway.014");
 		if (_game == kRunawayFullGame || _strings.language() == Common::FR_FRA) {
 			_transition.scene = 5021;
 			_transition.position = Common::Point(618, 386);
@@ -1197,6 +1201,11 @@ void Scene5030::updateAction() {
 
 void Scene5030::update(uint32 now, int scrollDirection, bool inventoryOpen) {
 	_now = now;
+	if (inventoryOpen || _inventoryOpen || _inventory.handling()) {
+		_idleHead.reset(now);
+		_idleBody.reset(now);
+	}
+	_inventoryOpen = inventoryOpen;
 	const uint elapsed = MIN<uint>(100, now - _lastUpdate);
 	const uint32 pausedTime = now - _lastUpdate;
 	_lastUpdate = now;
@@ -1208,14 +1217,10 @@ void Scene5030::update(uint32 now, int scrollDirection, bool inventoryOpen) {
 		if (line.cue)
 			sayInventory(line);
 		_actionStarted += pausedTime;
-		_idleHead.pause(pausedTime);
-		_idleBody.pause(pausedTime);
 		return;
 	}
 	if (inventoryOpen && !inventoryPresentation()) {
 		_actionStarted += pausedTime;
-		_idleHead.pause(pausedTime);
-		_idleBody.pause(pausedTime);
 		_headMovement.pause(pausedTime);
 		return;
 	}

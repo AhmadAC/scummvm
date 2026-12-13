@@ -26,12 +26,17 @@
 #include "common/hashmap.h"
 #include "common/str.h"
 
+#include "ngi/gobject.h"
 #include "ngi/xmlnode.h"
+
+namespace Common {
+class Serializer;
+}
 
 namespace NGI {
 
 class AniObject;
-class GameObject;
+class VisibleObject;
 class Interact;
 class Scene;
 
@@ -91,11 +96,13 @@ public:
 	void init(const char *path);
 
 	/** CObjHelperManager::GetSavePath (160F48, vtable slot 6): the file of the saved state */
-	Common::String getSavePath() const;
+	Common::String getSavePath(bool temp);
 	/** CObjHelperManager::GetXmlData (1609F0, slot 7) */
-	void getXmlData();
+	void getXmlData(Common::String &text);
 	/** CObjHelperManager::SetXmlData (160E20, slot 8): "objHelperCount" */
 	void setXmlData(const XmlNode &node);
+	/** GetXmlData and SetXmlData for the savegames */
+	void syncGame(Common::Serializer &s);
 
 	/** CObjHelperManager::SetObjHelperCount */
 	void setObjHelperCount(uint16 count) { _count = count; }
@@ -150,11 +157,17 @@ private:
 	int _offsetY = 0; // +72: "offsetY"
 };
 
+/** ObjHelperHintItem: one OBJ of objhints.xml */
+struct ObjHelperHintItem {
+	int objectId; // +0: "id"
+	int command; // +4: "cmd", the command type of the Android build
+};
+
 /** CObjHelperHint (CSingleton), objhints.xml: glow (ANI_REACT) on objects that give items */
-class ObjHelperHint {
+class ObjHelperHint : public GObject {
 public:
 	ObjHelperHint();
-	~ObjHelperHint();
+	~ObjHelperHint() override;
 
 	/** CObjHelperHint::Init (160824): reads objhints.xml */
 	void init(const char *path);
@@ -172,21 +185,15 @@ public:
 	void checkObjHelperHint(Scene *scene);
 
 private:
-	/** ObjHelperHintItem: one OBJ of objhints.xml */
-	struct Item {
-		int objectId; // +0: "id"
-		int command; // +4: "cmd", the command type of the Android build
-	};
-
 	/** one glow copy and the object it is shown on */
 	struct HintAni {
-		GameObject *object;
+		VisibleObject *object;
 		AniObject *ani;
 	};
 
 	AniObject *_template = nullptr; // +8: ANI_REACT of SC_COMMON
 	Common::Array<HintAni> _aniObjs; // +12: std::map<CVisibleObject *, CAniObject *>, the size is +32
-	Common::Array<Item> _items; // +36: std::vector<ObjHelperHintItem>
+	Common::Array<ObjHelperHintItem> _items; // +36: std::vector<ObjHelperHintItem>
 };
 
 } // End of namespace NGI

@@ -23,11 +23,17 @@
 #define NGI_FULLPIPE_EXITMANAGER_H
 
 #include "common/array.h"
+#include "common/hashmap.h"
 #include "common/ptr.h"
 #include "common/rect.h"
 #include "common/str.h"
 
+#include "ngi/gobject.h"
 #include "ngi/xmlnode.h"
+
+namespace Common {
+class Serializer;
+}
 
 namespace NGI {
 
@@ -35,17 +41,26 @@ class AniObject;
 class PictureObject;
 class Scene;
 
-/** CExit, the arrow over a picture that leads into another scene (exits.xml EXIT); states:
-    0 hidden, 1 shown, 2 pressed, 3 turning to a new angle (0.4 degree per ms) */
+/** CExitState of CExit::SetState (143F40) and CExitManager::SetExitState (144590) */
+enum ExitState {
+	kExitHidden = 0,
+	kExitShown = 1,
+	kExitPressed = 2,
+	kExitRotating = 3 // turning to a new angle (0.4 degree per ms)
+};
+
+/** CExit, the arrow over a picture that leads into another scene (exits.xml EXIT) */
 class Exit {
 public:
 	Exit();
 	~Exit();
 
 	/** CExit::Init: false when the picture is not in a scene that is loaded */
-	bool init(const XmlNode &node, Scene &scene);
+	bool init(const XmlNode &node);
 	/** CExit::LoadParam: reads the parameters of an exit that exists */
-	void loadParam(const XmlNode &node, Scene &scene);
+	void loadParam(const XmlNode &node);
+	/** CExit::GetXmlData (144940) */
+	void getXmlData(Common::String &text) const;
 	void onHide();
 	void onShow();
 	void onRender(float scrollX, float scrollY);
@@ -54,11 +69,11 @@ public:
 	void onMouseLKeyUp(float x, float y);
 	void onMouseMove(float x, float y);
 	int getSceneId() const;
-	int getState() const { return _state; }
-	void setState(int state);
+	ExitState getState() const { return _state; }
+	void setState(ExitState state);
 	void setAngle(float angle);
 	float getAngle() const { return _angle; }
-	float getDestAngle() const { return _state == 3 ? _newAngle : _angle; }
+	float getDestAngle() const { return _state == kExitRotating ? _newAngle : _angle; }
 	void setNewAngle(float angle);
 	void removeFromScene();
 	void deleteArrow();
@@ -67,6 +82,9 @@ public:
 	void initPicPressed();
 	void stopRotate();
 	void setOffset(float x, float y);
+	bool getIntersect() const { return _intersect; }
+	float getOffsetX() const { return _offsetX; }
+	float getOffsetY() const { return _offsetY; }
 	void setFixedZ(bool fixedZ) { _fixedZ = fixedZ; }
 	/** CVisibleObject::Hit of the picture of the exit */
 	bool hitPicture(float x, float y) const;
@@ -83,7 +101,7 @@ private:
 	float _angle = 0; // +32
 	float _newAngle = 0; // +36
 	float _turnAngle = 0; // +40: the angle while it turns
-	int _state = 0; // +44
+	ExitState _state = kExitHidden; // +44
 	bool _intersect = false; // +48
 	bool _fixedZ = false; // +49: "z" is given
 	int _arrowCopyId = 0; // +52
@@ -93,31 +111,30 @@ private:
 	int _hintTime = -1; // +68
 
 	void createAndAddInScene();
-	Common::Point pictureCenter() const;
+	Vector2 pictureCenter() const;
 };
 
 /** CExitManager (CSingleton, NGIEngine::_exitManager): the exits of all scenes */
-class ExitManager {
+class ExitManager : public GObject {
 public:
 	ExitManager();
-	~ExitManager();
+	~ExitManager() override;
 
-	/** CExitManager::Init: the original loads all exits.xml scenes; here the exits of the scene just
-	    loaded are made (`scene`), existing ones stay */
-	void init(const char *path, Scene *scene);
+	/** CExitManager::Init (144DBC): the EXIT nodes of exits.xml, over the scenes that exist */
+	void init(const char *path);
 	void onUpdate(uint32 elapsed, float heroZ);
-	int getState() const;
+	ExitState getState() const;
 	void onRender(float scrollX, float scrollY);
 	void onMouseLKeyDown(float x, float y);
 	void onMouseLKeyUp(float x, float y);
 	void onMouseMove(float x, float y);
 	void clear();
 	Exit *find(uint pictureId) const;
-	int getExitState(uint pictureId) const;
+	ExitState getExitState(uint pictureId) const;
 	float getExitAngle(uint pictureId) const;
 	float getExitDestAngle(uint pictureId) const;
 	void resetExitIntersect(uint pictureId, bool intersect);
-	void setExitState(uint pictureId, int state);
+	void setExitState(uint pictureId, ExitState state);
 	void setExitAngle(uint pictureId, float angle);
 	void setExitOffset(uint pictureId, float x, float y);
 	void setFixedZ(uint pictureId, bool fixedZ);
@@ -128,10 +145,26 @@ public:
 	Exit *getExitNum(int index) const;
 	uint getNumExits() const { return _exits.size(); }
 	/** CExitManager::SetXmlData and CleanXml: the saved state */
-	void setXmlData(const XmlNode &node);
-	void cleanXml();
+	void setXmlData(const XmlNode &node) override;
+	void cleanXml() override;
+	/** CExitManager::GetSavePath (144C40) and GetXmlData (144A68) */
+	Common::String getSavePath(bool temp) override;
+	void getXmlData(Common::String &text) override;
+	/** CExitManager::GetXmlData and SetXmlData for the savegames (_saved: scenes not loaded yet) */
+	void syncGame(Common::Serializer &s);
 
 private:
+	struct SavedExit {
+		int state = 0;
+		float angle = 0;
+		bool intersect = false;
+		float offsetX = 0;
+		float offsetY = 0;
+	};
+
+	void applySaved(uint pictureId, const SavedExit &saved);
+
+	Common::HashMap<int, SavedExit> _saved;
 	Common::Array<Exit *> _exits; // +8
 	Common::Array<Exit *> _sceneExits; // +20
 	bool _pressed = false; // +32

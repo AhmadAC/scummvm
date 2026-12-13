@@ -43,6 +43,7 @@ namespace Hollywood {
 
 class RunawayMenu;
 class RunawayInventory;
+class RunawayIOSResources;
 class RunawayScene;
 class RunawayUI;
 
@@ -64,7 +65,7 @@ public:
 		kPauseMenu
 	};
 
-	RunawayEngine(OSystem *syst, Common::Language language, RunawayGameType game);
+	RunawayEngine(OSystem *syst, Common::Language language, RunawayGameType game, bool ios);
 	~RunawayEngine() override;
 
 	Common::Error run() override;
@@ -75,18 +76,20 @@ public:
 	bool canSaveGameStateCurrently(Common::U32String *msg = nullptr) override;
 	Common::Error loadGameStream(Common::SeekableReadStream *stream) override;
 	Common::Error saveGameStream(Common::WriteStream *stream, bool isAutosave = false) override;
-	bool copySaveThumbnail(Graphics::Surface &thumbnail) const;
+	bool copySaveThumbnail(Graphics::Surface &thumbnail);
 	void getHotspotPositions(Common::Array<Graphics::HotspotInfo> &hotspots) override;
 	Graphics::HotspotRenderer *createHotspotRenderer() override;
 	bool hideCursorForHotspots() const override { return false; }
 
 	static Common::Array<Common::Keymap *> initKeymaps();
 	static void registerDefaultSettings();
+	static const RunawayIOSResources *getIOSResources();
 
 private:
 	RunawayScene *createScene(uint16 entryScene);
 	Common::Error changeScene();
 	bool sceneBusy() const;
+	bool canPan() const;
 	Common::Error playIntro(RunawayMenu &menu, byte chapter = 0, RunawayIntro::Mode mode = RunawayIntro::kCompleteIntro);
 	Common::Error startChapter(RunawayMenu &menu, byte chapter, bool continuing = false);
 	Common::Error selectChapter(RunawayMenu &menu);
@@ -103,6 +106,7 @@ private:
 	const RunawayGameType _game;
 	const bool _museum;
 	const bool _restoredContent;
+	Common::ScopedPtr<RunawayIOSResources> _ios;
 	RunawayStrings _strings;
 	RunawayAudio _audio;
 	RunawaySaveState _state;

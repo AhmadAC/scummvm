@@ -25,6 +25,7 @@
 #include "ngi/input.h"
 #include "ngi/inventory.h"
 #include "ngi/scene.h"
+#include "ngi/sceneobjects.h"
 #include "ngi/statics.h"
 #include "ngi/fullpipe/mobile/chaptermanager.h"
 #include "ngi/fullpipe/constants.h"
@@ -48,7 +49,7 @@ Sc21Controller::~Sc21Controller() {
 // CSc21Controller::MoveTheAss (180D88): the hanging giraffe swings sideways
 void Sc21Controller::moveTheAss(uint32 elapsed) {
 	const int offset = (int)(cos(_angle) * 10.0);
-	_giraffe->setCenter(Common::Point((int)(_giraffeX + (float)offset), (int)_giraffeY));
+	_giraffe->setCenterF(_giraffeX + (float)offset, _giraffeY);
 	const double angle = (double)elapsed * 0.19635 / 40.0 + _angle;
 	if (angle > 6.28318530717958)
 		_angle = angle - 6.28318530717958;
@@ -90,22 +91,24 @@ void Sc21Controller::onShow() {
 	PictureObject *pipe = _scene->findPictureObjectById(PIC_SC21_DTRUBA, 0);
 	if (!isState(sO_LowerPipe_21, sO_IsOpened)) {
 		_swinging = false;
-		if (pipe->_hitRegion.left != 150) {
-			pipe->_hitRegion.left += 100;
-			pipe->_hitRegion.top -= 25;
-			pipe->_hitRegion.right += 100;
-			pipe->_hitRegion.bottom -= 25;
+		HitregionObject *region = pipe->_hitregion;
+		if (region->_left != 150.0f) {
+			region->_left += 100.0f;
+			region->_top -= 25.0f;
+			region->_right += 100.0f;
+			region->_bottom -= 25.0f;
 		}
 	} else {
 		_giraffe->moveToStaticChain(ST_GRFB_HANG);
 		_swinging = true;
 		_angle = 0.0;
-		const Common::Point center = _giraffe->getCenter();
+		const Vector2 center = _giraffe->getCenterF();
 		_giraffeX = center.x;
 		_giraffeY = center.y;
-		if (pipe->_hitRegion.left != 50) {
-			pipe->_hitRegion.left -= 100;
-			pipe->_hitRegion.right -= 100;
+		HitregionObject *region = pipe->_hitregion;
+		if (region->_left != 50.0f) {
+			region->_left -= 100.0f;
+			region->_right -= 100.0f;
 		}
 	}
 	g_ngi->_exitManager->setExitOffset(PIC_SC21_DTRUBA, 0, 0);
@@ -146,10 +149,10 @@ void Sc21Controller::onMessage(const Common::String &message, const Common::Stri
 		if (!isState(sO_LowerPipe_21, sO_IsOpened))
 			return;
 		_giraffe->setStatic(ST_GRFB_HANG, false);
-		_giraffe->setCenter(Common::Point((int)_giraffeX, (int)_giraffeY));
+		_giraffe->setCenterF(_giraffeX, _giraffeY);
 		_giraffe->moveToStaticChain(ST_GRFB_SIT);
 		_swinging = false;
-		g_ngi->setState(sO_LowerPipe_21, g_ngi->getStateValue(sO_LowerPipe_21, sO_IsClosed));
+		g_ngi->setState(sO_LowerPipe_21, sO_IsClosed);
 	} else {
 		FPController::onMessage(message, param, queue);
 	}

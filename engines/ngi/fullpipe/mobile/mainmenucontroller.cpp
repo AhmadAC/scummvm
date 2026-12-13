@@ -20,6 +20,7 @@
  */
 
 #include "ngi/ngi.h"
+#include "ngi/debugger.h"
 #include "ngi/gameloader.h"
 #include "ngi/gfx.h"
 #include "ngi/guimanager.h"
@@ -30,42 +31,27 @@
 #include "ngi/fullpipe/mobile/arcadeinterface.h"
 #include "ngi/fullpipe/mobile/catalog.h"
 #include "ngi/fullpipe/mobile/chaptermanager.h"
+#include "ngi/fullpipe/mobile/confirmationdlg.h"
 #include "ngi/fullpipe/mobile/achievements.h"
 #include "ngi/fullpipe/constants.h"
 #include "ngi/fullpipe/mobile/controllerhelpers.h"
 #include "ngi/fullpipe/mobile/exitmanager.h"
+#include "ngi/fullpipe/mobile/help.h"
+#include "ngi/fullpipe/mobile/hintmanager.h"
 #include "ngi/fullpipe/mobile/mainmenucontroller.h"
+#include "ngi/fullpipe/mobile/platformservices.h"
+#include "ngi/fullpipe/mobile/settings.h"
 #include "ngi/fullpipe/mobile/map.h"
+#include "ngi/fullpipe/mobile/notebook.h"
+#include "ngi/fullpipe/mobile/objhelper.h"
+#include "ngi/fullpipe/mobile/statemanager.h"
 #include "ngi/fullpipe/mobile/taskmanager.h"
+#include "ngi/fullpipe/mobile/tremble.h"
 #include "ngi/fullpipe/mobile/tutorialmanager.h"
 
 namespace NGI {
 
 namespace {
-
-// CSettings::GetIsFull: the settings are not ported, the game counts as the full version
-bool settingsIsFull() {
-	warnOnce("CSettings::GetIsFull: the settings are not ported (the game counts as the full version)");
-	return true;
-}
-
-// CSettings::IsChapterUnlocked
-bool settingsIsChapterUnlocked(int chapter) {
-	warnOnce("CSettings::IsChapterUnlocked: the settings are not ported (no chapter is locked)");
-	return true;
-}
-
-// CDebugger::IsCheater: the debug class is not ported
-bool debuggerIsCheater() {
-	warnOnce("CDebugger::IsCheater: the debug class is not ported (the player is not a cheater)");
-	return false;
-}
-
-// the platform services (PP_FB_isConnected, PP_GC_IsAuthorized ...): none, nothing is connected
-bool platformService(const char *name) {
-	warnOnce(Common::String::format("%s: the platform services of the Android application are not ported", name).c_str());
-	return false;
-}
 
 // CGame::SetScene(sceneId, entranceId)
 void setScene(int sceneId, int entranceId) {
@@ -77,27 +63,19 @@ GuiElement *guiElement(Scene *scene, const char *id) {
 	return scene && scene->_guiManager ? scene->_guiManager->getElement(id) : nullptr;
 }
 
-// CScene::FindVisibleObject (11FE44), CScene::GetVisObjVHit (11FDE0)
-GameObject *findVisibleObjectAt(Scene *scene, float x, float y) {
-	GameObject *found = nullptr;
-	for (PictureObject *picture : scene->_pictureObjects) {
-		if ((picture->_flags & 4) && picture->hit((int)x, (int)y) && (!found || picture->_z < found->_z))
-			found = picture;
-	}
-	for (PictureObject *picture : scene->_roamingPictures) {
-		if ((picture->_flags & 4) && picture->hit((int)x, (int)y) && (!found || picture->_z < found->_z))
-			found = picture;
-	}
-	for (AniObject *ani : scene->_renderableAnis) {
-		if ((ani->_flags & 4) && ani->hit((int)x, (int)y) && (!found || ani->_z < found->_z))
-			found = ani;
-	}
-	return found;
-}
-
-// SC_CONFIRMATION (CConfirmationDlg, +40: 1 exits, 2 restarts), options and upsell scenes
+// CGame::PushScene of a dialog; the caller sets the mode first (+40 of CConfirmationDlg)
 void pushDialog(int sceneId, int mode) {
-	warnOnce(Common::String::format("CGame::PushScene(%d) (mode %d): the controller of the scene (CConfirmationDlg, CScOptionsController, CUpsellController) is not ported, the scene is not pushed", sceneId, mode).c_str());
+	if (sceneId == SC_CONFIRMATION) {
+		Scene *dialog = g_ngi->findScene(sceneId);
+		static_cast<ConfirmationDlg *>(dialog->_controller.get())->setMode(mode);
+		g_ngi->pushScene(sceneId);
+		return;
+	}
+	if (sceneId == SC_OPTIONS) {
+		g_ngi->pushScene(sceneId);
+		return;
+	}
+	warnOnce(Common::String::format("CGame::PushScene(%d) (mode %d): the scene has no controller here, it is not pushed", sceneId, mode).c_str());
 }
 
 } // End of anonymous namespace
@@ -120,7 +98,7 @@ void MainMenuController::checkTutorial() {
 		_tutorial = "UNDEF";
 }
 
-// CMainMenu::RestartGame (19B4F8); the settings and the load list are not ported
+// CMainMenu::RestartGame (19B4F8)
 void MainMenuController::restartGame() {
 	ArcadeInterface &arcade = g_ngi->arcadeInterface();
 	if (arcade.getState() != ArcadeInterface::kHidden)
@@ -144,9 +122,11 @@ void MainMenuController::restartGame() {
 		g_ngi->removeSceneInStack(0);
 	}
 
-	setSaving(true); // CBaseSettings::SetSaving(1) when the saving flag (CSettings +28) is 0
-	warnOnce("CGame::CleanXml(0): not ported (the load list of the scenes, CInventory::CleanXml, CInteractionController::CleanXml and the CleanXml of the scenes)");
-	warnOnce("CStateManager::CleanXml (CStateManager::SetStartStates): not ported");
+	if (!g_ngi->settings().getSaving())
+		setSaving(true);
+	g_ngi->cleanXml(false);
+	if (g_ngi->_stateManager)
+		g_ngi->_stateManager->cleanXml(); // SetStartStates
 	if (g_ngi->_exitManager)
 		g_ngi->_exitManager->cleanXml();
 	if (g_ngi->_taskManager)
@@ -161,23 +141,31 @@ void MainMenuController::restartGame() {
 		g_ngi->_catalogManager->cleanXml();
 	if (g_ngi->_map)
 		g_ngi->_map->cleanXml();
-	warnOnce("CHelp::CleanXml and CHintManager::CleanXml: not hooked here (ported separately)");
-	warnOnce("CTremble::CleanXml: not ported");
+	if (g_ngi->_help)
+		g_ngi->_help->cleanXml();
+	if (g_ngi->_hintManager)
+		g_ngi->_hintManager->cleanXml();
+	if (g_ngi->_tremble)
+		g_ngi->_tremble->cleanXml();
 	// CFlurryEventManager::CleanXml: the analytics are not ported
-	g_ngi->arcadeInterface().cleanProgress();
+	g_ngi->arcadeInterface().cleanProgress(); // CArcadeInterface::CleanXml (146A2C)
 
-	warnOnce("CGame::AddScenesInLoadList, CSettings::Save, CGame::ClearLoadList: the load list of the scenes and the settings are not ported");
+	g_ngi->addScenesInLoadList();
+	g_ngi->settings().save(); // CSettings::Save with all scenes in the list
+	g_ngi->_loadList.clear(); // CGame::ClearLoadList (FCF8A)
+	g_ngi->settings().save();
 	setScene(SC_INTRO1, 0);
-	warnOnce("CObjHelperManager::SetObjHelperCount(0): not hooked here (ported separately)");
+	if (g_ngi->_objHelperManager)
+		g_ngi->_objHelperManager->setObjHelperCount(0);
 	if (g_ngi->_inventory && g_ngi->_inventory->_guiManager)
 		g_ngi->_inventory->_guiManager->deselectAll();
-	warnOnce("CSettings::SetIsCompleted(0): the settings are not ported");
+	g_ngi->settings().setIsCompleted(false);
 }
 
 // CMainMenu::EnableDebugMenu (19BCC4)
 void MainMenuController::enableDebugMenu() {
 	GuiElement *button = guiElement(_scene, "BTN_MNU_DEBUG");
-	if (!button)
+	if (!button) // crash guard (D1552): the original calls the element unchecked
 		return;
 	if (g_ngi->_gameLoader->_interactionController->_enabled)
 		button->showAndActivate();
@@ -188,39 +176,39 @@ void MainMenuController::enableDebugMenu() {
 // CMainMenu::InitButtons (19BD58)
 void MainMenuController::initButtons() {
 	GuiElement *button = nullptr;
-	if (settingsIsFull() || settingsIsChapterUnlocked(9)) {
+	if (g_ngi->settings().getIsFull() || g_ngi->settings().isChapterUnlocked(9)) {
 		if ((button = guiElement(_scene, "BTN_MNU_CONTINUE")))
-			button->setPos(Common::Point(197, 147));
+			button->setPos(197, 147);
 		if ((button = guiElement(_scene, "BTN_MNU_RESTART")))
-			button->setPos(Common::Point(264, 222));
+			button->setPos(264, 222);
 		if ((button = guiElement(_scene, "BTN_MNU_GC")))
-			button->setPos(Common::Point(372, 492));
+			button->setPos(372, 492);
 		if ((button = guiElement(_scene, "BTN_MNU_GC")))
 			button->showAndActivate();
 		if ((button = guiElement(_scene, "BTN_MNU_MAIL")))
 			button->hide();
 		if ((button = guiElement(_scene, "BTN_MNU_ACHIEVE")))
-			button->setPos(Common::Point(242, 297));
+			button->setPos(242, 297);
 		if ((button = guiElement(_scene, "BTN_MNU_GET_FULL")))
 			button->hideAndDeactivate();
 	} else {
 		if ((button = guiElement(_scene, "BTN_MNU_CONTINUE")))
-			button->setPos(Common::Point(197, 107));
+			button->setPos(197, 107);
 		if ((button = guiElement(_scene, "BTN_MNU_RESTART")))
-			button->setPos(Common::Point(264, 182));
+			button->setPos(264, 182);
 		if ((button = guiElement(_scene, "BTN_MNU_GC")))
-			button->setPos(Common::Point(372, 492));
+			button->setPos(372, 492);
 		if ((button = guiElement(_scene, "BTN_MNU_GC")))
 			button->showAndActivate();
 		if ((button = guiElement(_scene, "BTN_MNU_MAIL")))
 			button->hide();
 		if ((button = guiElement(_scene, "BTN_MNU_ACHIEVE")))
-			button->setPos(Common::Point(242, 257));
+			button->setPos(242, 257);
 		if ((button = guiElement(_scene, "BTN_MNU_GET_FULL")))
 			button->showAndActivate();
 	}
 
-	const bool connected = platformService("PP_FB_isConnected");
+	const bool connected = platformQuery("PP_FB_isConnected");
 	if ((button = guiElement(_scene, "BTN_MNU_FACEBOOK"))) {
 		if (connected)
 			button->deactivate();
@@ -233,7 +221,7 @@ void MainMenuController::initButtons() {
 void MainMenuController::onShow() {
 	FPGuiController::onShow();
 	_field16 = false;
-	if (debuggerIsCheater())
+	if (g_ngi->debugger().isCheater())
 		enableDebugMenu();
 	initButtons();
 	_facebookTimer = 0;
@@ -248,7 +236,7 @@ void MainMenuController::onUpdate(uint32 elapsed) {
 		_facebookTimer += elapsed;
 		if (_facebookTimer > 499) {
 			_facebookTimer = 0;
-			const bool connected = platformService("PP_FB_isConnected");
+			const bool connected = platformQuery("PP_FB_isConnected");
 			if (GuiElement *button = guiElement(_scene, "BTN_MNU_FACEBOOK")) {
 				if (connected)
 					button->deactivate();
@@ -261,8 +249,14 @@ void MainMenuController::onUpdate(uint32 elapsed) {
 
 // CMainMenu::OnRender (19ABCC)
 void MainMenuController::onRender(Common::Point scroll) {
-	if (_debugSequence.size() == 3)
-		warnOnce("CMainMenu::OnRender: CFontController::GetFont(dbg.xml) and CFont::Print are not ported (the text of the debug purchases is not drawn)");
+	if (_debugSequence.size() == 3) {
+		XmlColor green;
+		green.r = 0.0f;
+		green.b = 0.0f;
+		// "The purchases will be cancelled after the restart of the application"
+		g_ngi->getFont("dbg.xml")->print(g_ngi->_backgroundSurface, "\xCF\xEE\xF1\xEB\xE5 \xEF\xE5\xF0\xE5\xE7\xE0\xEF\xF3\xF1\xEA\xE0 \xEF\xF0\xE8\xEB\xEE\xE6\xE5\xED\xE8\xFF \xEF\xEE\xEA\xF3\xEF\xEA\xE8 \xE1\xF3\xE4\xF3\xF2 \xEE\xF2\xEC\xE5\xED\xE5\xED\xFB",
+			100.0f, 200.0f, 200.0f, 0.0f, BitmapFont::kAlignLeft, BitmapFont::kVerticalTop, green, 0.0f);
+	}
 }
 
 // CMainMenu::OnMessage (19C16C)
@@ -274,17 +268,17 @@ void MainMenuController::onMessage(const Common::String &message, const Common::
 	} else if (message == "MSG_SKIP_PURCHASE" || message == "MSG_INIT_BUTTONS") {
 		initButtons();
 	} else if (message == "PURCHASE_COMPLETED") {
-		warnOnce("CSettings::GetUnlockId and SetIsFull: the settings are not ported (no purchase unlocks the full version)");
-		const Common::String unlockId; // CSettings::GetUnlockId
-		if (param == unlockId) {
+		if (param == g_ngi->settings().getUnlockId()) {
+			g_ngi->settings().setIsFull(true);
 			initButtons();
 		} else {
-			warnOnce("CNotebookController::OnPurchaseCompleted: not ported");
+			Scene *notebook = g_ngi->findScene(SC_NOTEBOOK);
+			static_cast<Notebook *>(notebook->_controller.get())->onPurchaseCompleted(param, true);
 		}
 	}
 }
 
-// CMainMenu::OnGuiEvent (19B9E4); the platform services are not ported
+// CMainMenu::OnGuiEvent (19B9E4); the platform buttons say "Not implemented"
 void MainMenuController::onGuiEvent(const Common::String &id, const Common::String &event) {
 	if (event == "unpress") {
 		if (id == "BTN_MNU_DEBUG") {
@@ -301,43 +295,38 @@ void MainMenuController::onGuiEvent(const Common::String &id, const Common::Stri
 		} else if (id == "BTN_MNU_RESTART") {
 			pushDialog(SC_CONFIRMATION, 2);
 		} else if (id == "BTN_MNU_ACHIEVE" || id == "BTN_MNU_GC") {
-						// PP_CheckInternetConnection, PP_GC_IsAuthorized, PP_GC_ShowAchievements / PP_GC_Authenticate
-			if (platformService("PP_CheckInternetConnection")) {
-				if (platformService("PP_GC_IsAuthorized"))
-					platformService("PP_GC_ShowAchievements");
-				else
-					platformService("PP_GC_Authenticate");
-			}
+			// PP_CheckInternetConnection, PP_GC_IsAuthorized, PP_GC_ShowAchievements / PP_GC_Authenticate
+			// D126: our own list instead of the Google Play Games overlay
+			g_ngi->pushScene(SC_ACHIEVEMENTS);
 		} else if (id == "BTN_MNU_OPTIONS") {
 			pushDialog(SC_OPTIONS, 0);
 		} else if (id == "BTN_MNU_REVIEW") {
-			platformService("PP_OpenLink (CSettings::GetReviewLink)");
+			showNotImplemented("Review link (PP_OpenLink)");
 		} else if (id == "BTN_MNU_MAIL") {
-			platformService("PP_OpenLink (CSettings::GetMailLink)");
+			showNotImplemented("Mail link (PP_OpenLink)");
 		} else if (id == "BTN_MNU_FACEBOOK") {
-			if (!platformService("PP_FB_isConnected")) {
-				platformService("PP_FB_Login");
+			if (!platformQuery("PP_FB_isConnected")) {
+				showNotImplemented("Facebook login (PP_FB_Login)");
 			} else if (GuiElement *button = guiElement(_scene, "BTN_MNU_FACEBOOK")) {
 				button->deactivate();
 			}
 		} else if (id == "BTN_MNU_MORE_GAMES") {
-			if (platformService("PP_CheckInternetConnection"))
-				platformService("PP_UpsightContent");
+			showNotImplemented("More games (PP_UpsightContent)");
 		} else if (id == "BTN_MNU_GET_FULL") {
-			pushDialog(SC_UPSELL, 0);
+			showNotImplemented("Get the full version (the upsell scene)");
 		}
 	}
 
 	if (event == "unpress_unactive") {
 		if (id == "BTN_MNU_FACEBOOK") {
-			if (platformService("PP_FB_isConnected")) {
-				platformService("PP_FB_Logout");
+			if (platformQuery("PP_FB_isConnected")) {
+				platformQuery("PP_FB_Logout");
 			} else if (GuiElement *button = guiElement(_scene, "BTN_MNU_FACEBOOK")) {
 				button->activate();
 			}
 		} else if (id == "BTN_MNU_GC") {
-			if (platformService("PP_GC_IsAuthorized")) {
-				platformService("PP_GC_SignOut");
+			if (platformQuery("PP_GC_IsAuthorized")) {
+				platformQuery("PP_GC_SignOut");
 			} else if (GuiElement *button = guiElement(_scene, "BTN_MNU_GC")) {
 				button->activate();
 			}
@@ -358,7 +347,8 @@ bool MainMenuController::onMouseLKeyDown(uint32 id, float x, float y) {
 
 // CMainMenu::OnMouseLKeyUp (19C7C0)
 bool MainMenuController::onMouseLKeyUp(uint32 id, float x, float y) {
-	GameObject *object = findVisibleObjectAt(_scene, x, y);
+	// CScene::FindVisibleObject (11FE44) cuts the point to ints
+	VisibleObject *object = _scene->getVisObjVHit(static_cast<int>(x), static_cast<int>(y));
 	if (!object || (uint)(object->_id - GD_MNU_DEBUG1) > 2) {
 		_debugSequence.clear();
 		return true;
@@ -371,8 +361,10 @@ bool MainMenuController::onMouseLKeyUp(uint32 id, float x, float y) {
 		_debugSequence.push_back(GD_MNU_DEBUG1);
 	}
 
-	if (_debugSequence.size() == 3)
-		warnOnce("CSettings::SetDebugPurchase and PreSave: the settings are not ported");
+	if (_debugSequence.size() == 3) {
+		g_ngi->settings().setDebugPurchase(true);
+		g_ngi->settings().preSave();
+	}
 	return true;
 }
 

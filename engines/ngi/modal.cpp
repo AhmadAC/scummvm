@@ -552,7 +552,7 @@ bool MapWindow::init2(int counterdiff) {
 		_highlightedPic = hpic;
 
 		if (hpic) {
-			PreloadItem pitem;
+			WinPreloadItem pitem;
 
 			pitem.preloadId1 = g_ngi->_currentScene->_sceneId;
 			pitem.sceneId = getSceneId(hpic->_id);
@@ -589,7 +589,7 @@ bool MapWindow::init2(int counterdiff) {
 
 int MapWindow::getSceneId(int picId) {
 	for (uint i = 0; i < g_ngi->_gameLoader->_preloadItems.size(); i++) {
-		PreloadItem &pitem = g_ngi->_gameLoader->_preloadItems[i];
+		WinPreloadItem &pitem = g_ngi->_gameLoader->_preloadItems[i];
 
 		if (pitem.preloadId1 == SC_MAP && pitem.preloadId2 == picId) {
 			return pitem.sceneId;
@@ -724,7 +724,7 @@ void MapWindow::clickButton(PictureObject *pic) {
 		return;
 	}
 
-	PreloadItem *pitem = nullptr;
+	WinPreloadItem *pitem = nullptr;
 
 	for (uint i = 0; i < g_ngi->_gameLoader->_preloadItems.size(); i++)
 		if (g_ngi->_gameLoader->_preloadItems[i].preloadId2 == SC_MAP) {
@@ -733,14 +733,14 @@ void MapWindow::clickButton(PictureObject *pic) {
 		}
 
 	if (!pitem) {
-		PreloadItem preload;
+		WinPreloadItem preload;
 
 		preload.preloadId2 = SC_MAP;
 		g_ngi->_gameLoader->addPreloadItem(preload);
 		pitem = &g_ngi->_gameLoader->_preloadItems[g_ngi->_gameLoader->_preloadItems.size() - 1];
 	}
 
-	PreloadItem *pitem2 = nullptr;
+	WinPreloadItem *pitem2 = nullptr;
 
 	for (uint i = 0; i < g_ngi->_gameLoader->_preloadItems.size(); i++)
 		if (g_ngi->_gameLoader->_preloadItems[i].preloadId1 == SC_MAP &&
@@ -1005,7 +1005,7 @@ bool MapWindow::isSceneEnabled(int sceneId) {
 	return false;
 }
 
-bool MapWindow::checkScenePass(PreloadItem *item) {
+bool MapWindow::checkScenePass(WinPreloadItem *item) {
 	bool res = true;
 
 	switch (item->preloadId1) {
@@ -1122,7 +1122,7 @@ bool ModalFinal::init(int counterdiff) {
 
 	unloadScenes();
 
-	g_ngi->_modalObject = new CreditsController();
+	g_ngi->_modalObject = new ModalCredits();
 
 	return true;
 }
@@ -1180,7 +1180,7 @@ void ModalFinal::update() {
 	}
 }
 
-CreditsController::CreditsController() {
+ModalCredits::ModalCredits() {
 	_sceneTitles = g_ngi->findScene(SC_TITLES);
 
 	_creditsPic = _sceneTitles->findPictureObjectById(PIC_TTL_CREDITS, 0);
@@ -1206,7 +1206,7 @@ CreditsController::CreditsController() {
 	keymapper->getKeymap("credits")->setEnabled(true);
 }
 
-CreditsController::~CreditsController() {
+ModalCredits::~ModalCredits() {
 	g_ngi->_gameLoader->unloadScene(SC_TITLES);
 
 	g_ngi->_sfxVolume = _sfxVolume;
@@ -1216,7 +1216,7 @@ CreditsController::~CreditsController() {
 	keymapper->getKeymap("ngi-default")->setEnabled(true);
 }
 
-bool CreditsController::handleMessage(Command *cmd) {
+bool ModalCredits::handleMessage(Command *cmd) {
 	if (cmd->_cmd == kCmdMessage && cmd->_messageNum == kMsgKeyDown && cmd->_param == kActionSkipCredits) {
 		_fadeIn = false;
 
@@ -1226,7 +1226,7 @@ bool CreditsController::handleMessage(Command *cmd) {
 	return false;
 }
 
-bool CreditsController::init(int counterdiff) {
+bool ModalCredits::init(int counterdiff) {
 	if (_fadeIn || _fadeOut) {
 		_countdown--;
 
@@ -1251,7 +1251,7 @@ bool CreditsController::init(int counterdiff) {
 	return true;
 }
 
-void CreditsController::update() {
+void ModalCredits::update() {
 	if (_fadeOut) {
 		if (_fadeIn) {
 			_sceneTitles->render();
@@ -1493,7 +1493,7 @@ bool MainMenu::init(int counterdiff) {
 		break;
 
 	case PIC_MNU_AUTHORS_L:
-		g_ngi->_modalObject = new CreditsController();
+		g_ngi->_modalObject = new ModalCredits();
 		g_ngi->_modalObject->_parentObj = this;
 
 		_hoverAreaId = 0;
@@ -1567,7 +1567,7 @@ void MainMenu::updateSoundVolume(Sound &snd) {
 	if (!snd._objectId)
 		return;
 
-	AniObject *ani = g_ngi->_currentScene->findAniObjectById(snd._objectId, -1);
+	AniObject *ani = g_ngi->_currentScene->findAniObjectByCopy(snd._objectId);
 	if (!ani)
 		return;
 

@@ -19,12 +19,17 @@
  *
  */
 
+#include "common/serializer.h"
+
 #include "ngi/ngi.h"
+#include "ngi/pathmanager.h"
 #include "ngi/scene.h"
+#include "ngi/xmlwriter.h"
 #include "ngi/fullpipe/constants.h"
 #include "ngi/fullpipe/mobile/controllerhelpers.h"
 #include "ngi/fullpipe/mobile/map.h"
 #include "ngi/fullpipe/mobile/mapwindowcontroller.h"
+#include "ngi/fullpipe/mobile/statemanager.h"
 #include "ngi/fullpipe/objectnames.h"
 
 namespace NGI {
@@ -33,17 +38,16 @@ namespace NGI {
 Map::Map() {
 }
 
-// CMap::GetSavePath (155F54): the path of the saves of CPathManager and "map.sav"
-Common::String Map::getSavePath() const {
-	warnOnce("CMap::GetSavePath: CPathManager is not ported (map.sav)");
-	return "map.sav";
+// CMap::GetSavePath (155F54)
+Common::String Map::getSavePath(bool temp) {
+	return PathManager::savePath(temp) + "/map.sav";
 }
 
 // CMap::CleanXml (155FF4)
 void Map::cleanXml() {
 	for (uint i = 0; i < _items.size(); i++) {
 		Scene *scene = g_ngi->findScene(SC_MAP);
-		GameObject *picture = scene ? scene->findVisibleObject(_items[i].id, 0) : nullptr;
+		VisibleObject *picture = scene ? scene->findVisibleObject(_items[i].id, 0) : nullptr;
 		if (picture)
 			picture->_flags &= ~4;
 	}
@@ -51,9 +55,24 @@ void Map::cleanXml() {
 	_firstEnterToSc13 = 0;
 }
 
-// CMap::GetXmlData (156040)
-void Map::getXmlData() {
-	warnOnce("CMap::GetXmlData: the XML writer is not ported, the map is not saved");
+// CMap::GetXmlData (156040): the items, then the tutorial of the controller of SC_MAP
+void Map::getXmlData(Common::String &text) {
+	xmlOpenNodeWithAttr(text, "MAPOBJECTS");
+	xmlSerializeInt(text, "first_enter_sc13", _firstEnterToSc13);
+	xmlStartChildren(text);
+	for (const MapItem &item : _items) {
+		xmlOpenNodeWithAttr(text, "MAPOBJECT");
+		xmlSerializeU32(text, "id", item.id);
+		xmlSerializeU32(text, "curState", item.state);
+		xmlSerializeInt(text, "dont_enter", item.dontEnter);
+		xmlCloseNodeWithAttr(text);
+	}
+	xmlCloseNode(text, "MAPOBJECTS");
+
+	xmlOpenNodeWithAttr(text, "MAPTUTORIAL");
+	Scene *scene = g_ngi->findScene(SC_MAP);
+	xmlSerializeString(text, "state", static_cast<MapWindowController *>(scene->_controller.get())->tutorial());
+	xmlCloseNodeWithAttr(text);
 }
 
 // CMap::SetXmlData (157B60)
@@ -62,7 +81,7 @@ void Map::setXmlData(const XmlNode &node) {
 	for (uint i = 0; i < node.childCount(); i++) {
 		const Common::String name = node[i].name();
 		if (name == "MAPOBJECT") {
-			Item item;
+			MapItem item;
 			item.id = node[i].attrInt("id", 0);
 			item.state = node[i].attrInt("curState", 0);
 			item.dontEnter = node[i].attrBool("dont_enter", false);
@@ -73,6 +92,31 @@ void Map::setXmlData(const XmlNode &node) {
 				static_cast<MapWindowController *>(scene->_controller.get())->setTutorial(node[i].attrStr("state", ""));
 		}
 	}
+}
+
+// the part of the ScummVM savegame: the items and the tutorial of the scene SC_MAP
+void Map::syncGame(Common::Serializer &s) {
+	MapWindowController *controller = nullptr;
+	Scene *scene = g_ngi->findScene(SC_MAP);
+	if (scene && scene->_controller)
+		controller = static_cast<MapWindowController *>(scene->_controller.get());
+
+	s.syncAsSint32LE(_firstEnterToSc13);
+
+	uint32 count = _items.size();
+	s.syncAsUint32LE(count);
+	if (s.isLoading())
+		_items.resize(count);
+	for (uint32 i = 0; i < count; i++) {
+		s.syncAsSint32LE(_items[i].id);
+		s.syncAsSint32LE(_items[i].state);
+		s.syncAsByte(_items[i].dontEnter);
+	}
+
+	Common::String tutorial = controller ? controller->tutorial() : "TUTORIAL_USE_MAP";
+	s.syncString(tutorial);
+	if (s.isLoading() && controller)
+		controller->setTutorial(tutorial);
 }
 
 // CMap::Reset (157CB4)
@@ -109,7 +153,7 @@ int Map::getMapItem(uint id) const {
 void Map::setObjState(uint id, uint state) {
 	const int index = getMapItem(id);
 	if (index == -1) {
-		Item item;
+		MapItem item;
 		item.id = id;
 		item.state = state;
 		item.dontEnter = false;
@@ -252,7 +296,7 @@ void Map::update(uint sceneId, uint entranceId) {
 		setObjState(PIC_MAP_S22, 1);
 		break;
 	case SC_23:
-		if (g_ngi->getStateId(sO_UpperHatch_23) == g_ngi->getStateValue(sO_UpperHatch_23, sO_Opened)) {
+		if (g_ngi->_stateManager->getState(sO_UpperHatch_23) == sO_Opened) {
 			setObjState(PIC_MAP_S23_1, 0);
 			setObjState(PIC_MAP_S23_2, 1);
 			setObjState(PIC_MAP_P07, 1);
@@ -304,14 +348,14 @@ void Map::update(uint sceneId, uint entranceId) {
 		break;
 	case SC_31:
 		setObjState(PIC_MAP_S31_2, 1);
-		if (g_ngi->getStateId(sO_Cactus) == g_ngi->getStateValue(sO_Cactus, sO_HasGrown))
+		if (g_ngi->_stateManager->getState(sO_Cactus) == sO_HasGrown)
 			setObjState(PIC_MAP_S31_1, 1);
 		if (entranceId == TrubaRight)
 			setObjState(PIC_MAP_P09, 1);
 		break;
 	case SC_32:
 		setObjState(PIC_MAP_S32_2, 1);
-		if (g_ngi->getStateId(sO_Cactus) == g_ngi->getStateValue(sO_Cactus, sO_HasGrown))
+		if (g_ngi->_stateManager->getState(sO_Cactus) == sO_HasGrown)
 			setObjState(PIC_MAP_S32_1, 1);
 		break;
 	case SC_33:
