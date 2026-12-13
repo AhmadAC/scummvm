@@ -121,8 +121,6 @@ jobs:
       - name: Configure
         run: |
           set -o pipefail
-          SYSROOT="${ANDROID_TOOLCHAIN}/sysroot"
-          LIBDIR="${SYSROOT}/usr/lib/aarch64-linux-android"
           ENGINES="${{ github.event.inputs.engines }}"
           ENGINE_FLAGS=""
           if [ -n "$ENGINES" ] && [ "$ENGINES" != "all" ]; then
@@ -132,7 +130,6 @@ jobs:
           mkdir -p build-android
           cd build-android
           LIBS="-loboe -lOpenSLES -llog" \
-          LDFLAGS="-L${LIBDIR} -L${LIBDIR}/21" \
           ../configure \
             --host=android-arm64-v8a \
             --enable-release \
