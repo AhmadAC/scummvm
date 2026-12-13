@@ -150,18 +150,27 @@ jobs:
       - name: Build APK
         run: |
           set -o pipefail
+          SYSROOT="${ANDROID_TOOLCHAIN}/sysroot"
+          LIBDIR="${SYSROOT}/usr/lib/aarch64-linux-android"
+          export LIBRARY_PATH="${LIBDIR}:${LIBDIR}/21"
+          echo "LIBRARY_PATH=${LIBRARY_PATH}"
           cd build-android
           make -j"$(nproc)" androiddistdebug 2>&1 | tee build-output.txt
 
       - name: Show build errors on failure
         if: failure()
         run: |
-          echo "===== First errors in build-output.txt ====="
-          grep -n -m 20 -E 'error:|undefined reference|undefined symbol|fatal error|unable to find' build-android/build-output.txt || true
-          echo "===== Link failure context (command plus error) ====="
-          grep -n -B2 -A2 -m 3 -E 'unable to find library|undefined reference|undefined symbol' build-android/build-output.txt | cut -c1-2500 || true
-          echo "===== Last 60 lines ====="
-          tail -n 60 build-android/build-output.txt | cut -c1-1500 || true
+          LOG=build-android/build-output.txt
+          echo "===== First errors ====="
+          grep -n -m 20 -E 'error:|undefined reference|undefined symbol|fatal error|unable to find' "$LOG" || true
+          echo "===== Link command flags (object files omitted) ====="
+          LINE="$(grep -n -m1 -E 'unable to find library|undefined reference|undefined symbol' "$LOG" | cut -d: -f1)"
+          if [ -n "$LINE" ]; then
+            START=$((LINE > 6 ? LINE - 6 : 1))
+            sed -n "${START},${LINE}p" "$LOG" | tr ' ' '\n' | grep -v '\.o$' | grep -v '^$' | head -n 150 || true
+          fi
+          echo "===== Last 40 lines (trimmed) ====="
+          tail -n 40 "$LOG" | cut -c1-600 || true
 
       - name: Locate APK
         id: apk
