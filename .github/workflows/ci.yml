@@ -4,17 +4,23 @@ on:
   push:
     branches: [ master ]
   workflow_dispatch:
+    inputs:
+      engines:
+        description: "Engines to build: 'all', or a single engine id such as mtropolis"
+        required: false
+        default: "all"
 
 env:
   NDK_VERSION: "23.2.8568313"
   PLATFORM: "android-35"
   BUILD_TOOLS: "35.0.0"
+  OBOE_VERSION: "1.9.0"
 
 jobs:
   android:
     name: Android (arm64-v8a)
     runs-on: ubuntu-24.04
-    timeout-minutes: 120
+    timeout-minutes: 180
 
     steps:
       - name: Checkout
@@ -66,16 +72,53 @@ jobs:
       - name: Install build dependencies
         run: |
           sudo apt-get update
-          sudo apt-get install -y make m4 nasm pkg-config zip unzip
+          sudo apt-get install -y make m4 nasm pkg-config zip unzip cmake ninja-build
+
+      - name: Build and install Oboe into the NDK sysroot
+        run: |
+          set -e
+          SYSROOT="${ANDROID_TOOLCHAIN}/sysroot"
+          git clone --depth 1 --branch "${OBOE_VERSION}" https://github.com/google/oboe.git oboe-src
+          cmake -S oboe-src -B oboe-build -G Ninja \
+            -DCMAKE_TOOLCHAIN_FILE="${ANDROID_NDK_ROOT}/build/cmake/android.toolchain.cmake" \
+            -DANDROID_ABI=arm64-v8a \
+            -DANDROID_PLATFORM=android-21 \
+            -DANDROID_STL=c++_static \
+            -DCMAKE_BUILD_TYPE=Release \
+            -DBUILD_SHARED_LIBS=OFF \
+            -DCMAKE_POSITION_INDEPENDENT_CODE=ON
+          cmake --build oboe-build -j"$(nproc)"
+
+          OBOE_LIB="$(find oboe-build -name 'liboboe.a' | head -n 1)"
+          if [ -z "$OBOE_LIB" ]; then
+            echo "liboboe.a was not produced" >&2
+            exit 1
+          fi
+          echo "Built: $OBOE_LIB"
+
+          sudo mkdir -p "${SYSROOT}/usr/include" "${SYSROOT}/usr/lib/aarch64-linux-android"
+          sudo cp -r oboe-src/include/oboe "${SYSROOT}/usr/include/"
+          sudo cp "$OBOE_LIB" "${SYSROOT}/usr/lib/aarch64-linux-android/"
+          ls "${SYSROOT}/usr/include/oboe" | head -n 5
+          ls -l "${SYSROOT}/usr/lib/aarch64-linux-android/liboboe.a"
 
       - name: Configure
         run: |
           set -o pipefail
+          ENGINES="${{ github.event.inputs.engines }}"
+          ENGINE_FLAGS=""
+          if [ -n "$ENGINES" ] && [ "$ENGINES" != "all" ]; then
+            ENGINE_FLAGS="--disable-all-engines --enable-engine=${ENGINES}"
+          fi
+          echo "Engine flags: ${ENGINE_FLAGS:-(default engine set)}"
           mkdir -p build-android
           cd build-android
-          ../configure \
+          LIBS="-loboe -lOpenSLES -llog" ../configure \
             --host=android-arm64-v8a \
-            --enable-verbose-build 2>&1 | tee configure-output.txt
+            --enable-release \
+            --disable-debug \
+            --enable-verbose-build \
+            ${ENGINE_FLAGS} 2>&1 | tee configure-output.txt
 
       - name: Show configure diagnostics on failure
         if: failure()
@@ -89,8 +132,17 @@ jobs:
 
       - name: Build APK
         run: |
+          set -o pipefail
           cd build-android
-          make -j"$(nproc)" androiddistdebug
+          make -j"$(nproc)" androiddistdebug 2>&1 | tee build-output.txt
+
+      - name: Show build errors on failure
+        if: failure()
+        run: |
+          echo "===== First errors in build-output.txt ====="
+          grep -n -m 20 -E 'error:|undefined reference|fatal error|Error [0-9]' build-android/build-output.txt || true
+          echo "===== Last 60 lines ====="
+          tail -n 60 build-android/build-output.txt || true
 
       - name: Locate APK
         id: apk
