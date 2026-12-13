@@ -78,6 +78,8 @@ jobs:
         run: |
           set -e
           SYSROOT="${ANDROID_TOOLCHAIN}/sysroot"
+          LIBDIR="${SYSROOT}/usr/lib/aarch64-linux-android"
+
           git clone --depth 1 --branch "${OBOE_VERSION}" https://github.com/google/oboe.git oboe-src
           cmake -S oboe-src -B oboe-build -G Ninja \
             -DCMAKE_TOOLCHAIN_FILE="${ANDROID_NDK_ROOT}/build/cmake/android.toolchain.cmake" \
@@ -96,15 +98,31 @@ jobs:
           fi
           echo "Built: $OBOE_LIB"
 
-          sudo mkdir -p "${SYSROOT}/usr/include" "${SYSROOT}/usr/lib/aarch64-linux-android"
+          sudo mkdir -p "${SYSROOT}/usr/include" "${LIBDIR}"
           sudo cp -r oboe-src/include/oboe "${SYSROOT}/usr/include/"
-          sudo cp "$OBOE_LIB" "${SYSROOT}/usr/lib/aarch64-linux-android/"
+          sudo cp "$OBOE_LIB" "${LIBDIR}/"
+
+          echo "All OpenSLES stubs in the NDK:"
+          find "${SYSROOT}/usr/lib/aarch64-linux-android" -name 'libOpenSLES.so' | sort -V
+          OSL="$(find "${SYSROOT}/usr/lib/aarch64-linux-android" -path '*/21/libOpenSLES.so' | head -n 1)"
+          if [ -z "$OSL" ]; then
+            OSL="$(find "${SYSROOT}/usr/lib/aarch64-linux-android" -name 'libOpenSLES.so' | sort -V | head -n 1)"
+          fi
+          if [ -z "$OSL" ]; then
+            echo "libOpenSLES.so not found anywhere in the NDK sysroot" >&2
+            exit 1
+          fi
+          echo "Using OpenSLES stub: $OSL"
+          sudo cp "$OSL" "${LIBDIR}/libOpenSLES.so"
+
+          ls -l "${LIBDIR}/liboboe.a" "${LIBDIR}/libOpenSLES.so"
           ls "${SYSROOT}/usr/include/oboe" | head -n 5
-          ls -l "${SYSROOT}/usr/lib/aarch64-linux-android/liboboe.a"
 
       - name: Configure
         run: |
           set -o pipefail
+          SYSROOT="${ANDROID_TOOLCHAIN}/sysroot"
+          LIBDIR="${SYSROOT}/usr/lib/aarch64-linux-android"
           ENGINES="${{ github.event.inputs.engines }}"
           ENGINE_FLAGS=""
           if [ -n "$ENGINES" ] && [ "$ENGINES" != "all" ]; then
@@ -113,7 +131,9 @@ jobs:
           echo "Engine flags: ${ENGINE_FLAGS:-(default engine set)}"
           mkdir -p build-android
           cd build-android
-          LIBS="-loboe -lOpenSLES -llog" ../configure \
+          LIBS="-loboe -lOpenSLES -llog" \
+          LDFLAGS="-L${LIBDIR} -L${LIBDIR}/21" \
+          ../configure \
             --host=android-arm64-v8a \
             --enable-release \
             --disable-debug \
@@ -140,9 +160,11 @@ jobs:
         if: failure()
         run: |
           echo "===== First errors in build-output.txt ====="
-          grep -n -m 20 -E 'error:|undefined reference|fatal error|Error [0-9]' build-android/build-output.txt || true
+          grep -n -m 20 -E 'error:|undefined reference|undefined symbol|fatal error|unable to find' build-android/build-output.txt || true
+          echo "===== Link failure context (command plus error) ====="
+          grep -n -B2 -A2 -m 3 -E 'unable to find library|undefined reference|undefined symbol' build-android/build-output.txt | cut -c1-2500 || true
           echo "===== Last 60 lines ====="
-          tail -n 60 build-android/build-output.txt || true
+          tail -n 60 build-android/build-output.txt | cut -c1-1500 || true
 
       - name: Locate APK
         id: apk
