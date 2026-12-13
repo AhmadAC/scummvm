@@ -29,8 +29,9 @@
 
 #include "hollywood/monsters/hollywood.h"
 #include "hollywood/monsters/metaengine.h"
-#include "hollywood/runaway/detection.h"
-#include "hollywood/runaway/engine.h"
+#include "hollywood/runaway/runaway1/detection.h"
+#include "hollywood/runaway/runaway1/engine.h"
+#include "hollywood/runaway/runaway2/engine.h"
 
 namespace Hollywood {
 
@@ -75,12 +76,22 @@ protected:
 	void getSavegameThumbnail(Graphics::Surface &thumb) override;
 
 private:
-	mutable bool _isRunaway = false;
+	enum Game { kMonsters, kRunaway, kRunaway2 };
+	mutable Game _game = kMonsters;
 };
 
 Common::Error HollywoodMetaEngine::createInstance(OSystem *syst, Engine **engine, const ADGameDescription *desc) const {
-	_isRunaway = !strcmp(desc->gameId, "runaway");
-	if (_isRunaway) {
+	if (!strcmp(desc->gameId, "runaway2")) {
+#if defined(USE_BINK) && defined(USE_MAD)
+		_game = kRunaway2;
+		*engine = new Runaway2::RunawayEngine(syst);
+		return Common::kNoError;
+#else
+		return Common::Error(Common::kUnsupportedGameidError, _s("Runaway 2 requires Bink video and MP3 audio support."));
+#endif
+	}
+	_game = !strcmp(desc->gameId, "runaway") ? kRunaway : kMonsters;
+	if (_game == kRunaway) {
 		const RunawayGameType game = (desc->flags & GF_RUNAWAY_MUSEUM_DEMO) ? kRunawayMuseumDemo :
 			(desc->flags & ADGF_DEMO) ? kRunawayCabinDemo : kRunawayFullGame;
 		const bool ios = desc->platform == Common::kPlatformIOS;
@@ -88,13 +99,7 @@ Common::Error HollywoodMetaEngine::createInstance(OSystem *syst, Engine **engine
 		if (ios) {
 #if defined(USE_MPEG4) && defined(USE_MAD)
 			const Common::Language selected = Common::parseLanguage(ConfMan.get("language"));
-			language = Common::EN_ANY;
-			for (Common::Language supported : kRunawayIOSLanguages) {
-				if (selected == supported) {
-					language = selected;
-					break;
-				}
-			}
+			language = runawayIOSLanguageIndex(selected) >= 0 ? selected : Common::EN_ANY;
 #else
 			return Common::Error(Common::kUnsupportedGameidError, _s("Runaway for iOS requires MPEG-4 video and MP3 audio support."));
 #endif
@@ -136,11 +141,11 @@ GUI::OptionsContainerWidget *HollywoodMetaEngine::buildEngineOptionsWidget(GUI::
 }
 
 void HollywoodMetaEngine::getSavegameThumbnail(Graphics::Surface &thumb) {
-	if (g_engine && !_isRunaway) {
+	if (g_engine && _game == kMonsters) {
 		getMonstersSavegameThumbnail(thumb);
 		return;
 	}
-	if (g_engine && _isRunaway && static_cast<RunawayEngine *>(g_engine)->copySaveThumbnail(thumb)) {
+	if (g_engine && (_game == kRunaway || _game == kRunaway2) && static_cast<RunawayMenuEngine *>(g_engine)->copySaveThumbnail(thumb)) {
 		return;
 	}
 
@@ -148,8 +153,9 @@ void HollywoodMetaEngine::getSavegameThumbnail(Graphics::Surface &thumb) {
 }
 
 Common::Array<Common::Keymap *> HollywoodMetaEngine::initKeymaps(const char *target) const {
-	Common::KeymapArray keymaps = getGameId(target) == "runaway" ?
-		RunawayEngine::initKeymaps() : MetaEngine::initKeymaps(target);
+	const Common::String id = getGameId(target);
+	Common::KeymapArray keymaps = (id == "runaway" || id == "runaway2") ?
+		RunawayEngine::initKeymaps(id == "runaway2") : MetaEngine::initKeymaps(target);
 	if (hotspotsEnabled(target)) {
 		keymaps[0]->addAction(createHotspotAction());
 	}
