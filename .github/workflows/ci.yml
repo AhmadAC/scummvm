@@ -129,7 +129,9 @@ jobs:
           echo "Engine flags: ${ENGINE_FLAGS:-(default engine set)}"
           mkdir -p build-android
           cd build-android
-          LIBS="-loboe -lOpenSLES -llog" \
+          # configure puts LIBS after -Wl,-Bstatic, but the NDK only has a shared
+          # libOpenSLES, so switch to dynamic linking just for that library.
+          LIBS="-loboe -Wl,--push-state,-Bdynamic -lOpenSLES -Wl,--pop-state -llog" \
           ../configure \
             --host=android-arm64-v8a \
             --enable-release \
