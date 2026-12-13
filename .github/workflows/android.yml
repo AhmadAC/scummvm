@@ -43,11 +43,29 @@ jobs:
             "platforms;${PLATFORM}" \
             "build-tools;${BUILD_TOOLS}" \
             "ndk;${NDK_VERSION}"
+
+          NDK_ROOT="${SDK_ROOT}/ndk/${NDK_VERSION}"
+          TOOLCHAIN="${NDK_ROOT}/toolchains/llvm/prebuilt/linux-x86_64"
+          BTOOLS="${SDK_ROOT}/build-tools/${BUILD_TOOLS}"
+
           echo "ANDROID_HOME=${SDK_ROOT}" >> "$GITHUB_ENV"
           echo "ANDROID_SDK_ROOT=${SDK_ROOT}" >> "$GITHUB_ENV"
-          echo "ANDROID_NDK_ROOT=${SDK_ROOT}/ndk/${NDK_VERSION}" >> "$GITHUB_ENV"
-          echo "ANDROID_NDK_HOME=${SDK_ROOT}/ndk/${NDK_VERSION}" >> "$GITHUB_ENV"
-          echo "ANDROID_NDK=${SDK_ROOT}/ndk/${NDK_VERSION}" >> "$GITHUB_ENV"
+          echo "ANDROID_NDK_ROOT=${NDK_ROOT}" >> "$GITHUB_ENV"
+          echo "ANDROID_NDK_HOME=${NDK_ROOT}" >> "$GITHUB_ENV"
+          echo "ANDROID_NDK=${NDK_ROOT}" >> "$GITHUB_ENV"
+          echo "ANDROID_TOOLCHAIN=${TOOLCHAIN}" >> "$GITHUB_ENV"
+          echo "ANDROID_SDK_BTOOLS=${BTOOLS}" >> "$GITHUB_ENV"
+          echo "ANDROID_SDK_BTOOLS_VERSION=${BUILD_TOOLS}" >> "$GITHUB_ENV"
+          echo "HOST_TAG=linux-x86_64" >> "$GITHUB_ENV"
+          echo "LC_ALL=C" >> "$GITHUB_ENV"
+
+          echo "${TOOLCHAIN}/bin" >> "$GITHUB_PATH"
+          echo "${NDK_ROOT}" >> "$GITHUB_PATH"
+          echo "${BTOOLS}" >> "$GITHUB_PATH"
+          echo "${SDK_ROOT}/platform-tools" >> "$GITHUB_PATH"
+
+          echo "Toolchain bin contents (first entries):"
+          ls "${TOOLCHAIN}/bin" | head -n 20
 
       - name: Install build dependencies
         run: |
@@ -56,11 +74,22 @@ jobs:
 
       - name: Configure
         run: |
+          set -o pipefail
           mkdir -p build-android
           cd build-android
           ../configure \
             --host=android-arm64-v8a \
-            --enable-verbose-build
+            --enable-verbose-build 2>&1 | tee configure-output.txt
+
+      - name: Show configure diagnostics on failure
+        if: failure()
+        run: |
+          echo "===== configure-output.txt (last 80 lines) ====="
+          tail -n 80 build-android/configure-output.txt || true
+          echo "===== config.log (last 120 lines) ====="
+          tail -n 120 build-android/config.log || true
+          echo "===== Environment ====="
+          env | grep -E 'ANDROID|NDK|HOST_TAG|JAVA_HOME' || true
 
       - name: Build APK
         run: |
