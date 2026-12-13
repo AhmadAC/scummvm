@@ -1,29 +1,21 @@
-name: Android Build
+name: Mobile Builds
 
 on:
   push:
     branches: [ master ]
-  pull_request:
   workflow_dispatch:
 
 env:
   NDK_VERSION: "27.2.12479018"
   PLATFORM: "android-35"
   BUILD_TOOLS: "35.0.0"
+  IOS_LIBS_URL: "https://downloads.scummvm.org/frs/build/scummvm-ios7-libs-v3.zip"
 
 jobs:
   android:
-    name: ScummVM Android (${{ matrix.abi }})
+    name: Android (arm64-v8a)
     runs-on: ubuntu-24.04
     timeout-minutes: 120
-    strategy:
-      fail-fast: false
-      matrix:
-        include:
-          - host: android-arm64-v8a
-            abi: arm64-v8a
-          - host: android-arm-v7a
-            abi: armeabi-v7a
 
     steps:
       - name: Checkout
@@ -60,34 +52,25 @@ jobs:
       - name: Install build dependencies
         run: |
           sudo apt-get update
-          sudo apt-get install -y make m4 nasm pkg-config zip unzip ccache
-
-      - name: Cache ccache
-        uses: actions/cache@v4
-        with:
-          path: ~/.cache/ccache
-          key: ccache-${{ matrix.abi }}-${{ github.sha }}
-          restore-keys: |
-            ccache-${{ matrix.abi }}-
+          sudo apt-get install -y make m4 nasm pkg-config zip unzip
 
       - name: Configure
         run: |
-          mkdir -p build-${{ matrix.abi }}
-          cd build-${{ matrix.abi }}
+          mkdir -p build-android
+          cd build-android
           ../configure \
-            --host=${{ matrix.host }} \
-            --enable-verbose-build \
-            --enable-ccache
+            --host=android-arm64-v8a \
+            --enable-verbose-build
 
       - name: Build APK
         run: |
-          cd build-${{ matrix.abi }}
+          cd build-android
           make -j"$(nproc)" androiddistdebug
 
       - name: Locate APK
         id: apk
         run: |
-          APK="$(find build-${{ matrix.abi }} -name '*.apk' | head -n 1)"
+          APK="$(find build-android -name '*.apk' | head -n 1)"
           if [ -z "$APK" ]; then
             echo "No APK produced" >&2
             exit 1
@@ -97,7 +80,91 @@ jobs:
       - name: Upload APK
         uses: actions/upload-artifact@v4
         with:
-          name: ScummVM-android-${{ matrix.abi }}
+          name: ScummVM-android-arm64
           path: ${{ steps.apk.outputs.path }}
+          if-no-files-found: error
+          retention-days: 30
+
+  ios:
+    name: iOS (unsigned IPA)
+    runs-on: macos-latest
+    timeout-minutes: 120
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Show Xcode version
+        run: xcodebuild -version
+
+      - name: Build create_project
+        run: |
+          cd devtools/create_project/xcode
+          xcodebuild
+          ls build/Release
+
+      - name: Generate Xcode project
+        run: |
+          mkdir -p build-ios
+          cd build-ios
+          ../devtools/create_project/xcode/build/Release/create_project .. \
+            --xcode \
+            --enable-all-engines \
+            --disable-nasm \
+            --disable-opengl \
+            --disable-theora \
+            --disable-taskbar \
+            --disable-tts \
+            --disable-fribidi
+          ls
+
+      - name: Download iOS libraries
+        run: |
+          cd build-ios
+          curl -L -o libs.zip "${IOS_LIBS_URL}"
+          unzip -q libs.zip
+          ls
+          # The frameworks folder must sit at the root of the build directory.
+          if [ ! -d frameworks ]; then
+            FOUND="$(find . -maxdepth 3 -type d -name frameworks | head -n 1)"
+            if [ -n "$FOUND" ]; then
+              mv "$FOUND" ./frameworks
+            fi
+          fi
+          ls frameworks
+
+      - name: Build for iOS (no code signing)
+        run: |
+          cd build-ios
+          xcodebuild build \
+            -project scummvm.xcodeproj \
+            -scheme ScummVM-iOS \
+            -configuration Release \
+            -sdk iphoneos \
+            -derivedDataPath DerivedData \
+            CODE_SIGN_IDENTITY="" \
+            CODE_SIGNING_REQUIRED=NO \
+            CODE_SIGNING_ALLOWED=NO
+
+      - name: Package unsigned IPA
+        id: ipa
+        run: |
+          APP="$(find build-ios/DerivedData/Build/Products -maxdepth 2 -name '*.app' -type d | head -n 1)"
+          if [ -z "$APP" ]; then
+            echo "No .app produced" >&2
+            exit 1
+          fi
+          echo "Found app: $APP"
+          rm -rf Payload
+          mkdir Payload
+          cp -R "$APP" Payload/
+          zip -qry ScummVM-unsigned.ipa Payload
+          echo "path=ScummVM-unsigned.ipa" >> "$GITHUB_OUTPUT"
+
+      - name: Upload IPA
+        uses: actions/upload-artifact@v4
+        with:
+          name: ScummVM-ios-unsigned
+          path: ${{ steps.ipa.outputs.path }}
           if-no-files-found: error
           retention-days: 30
