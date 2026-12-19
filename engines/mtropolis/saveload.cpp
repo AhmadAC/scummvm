@@ -253,15 +253,8 @@ bool MTropolisEngine::canSaveAutosaveCurrently() {
 }
 
 bool MTropolisEngine::canSaveGameStateCurrently(Common::U32String *msg) {
-	if (!_runtime->isIdle())
-		return false;
-
-	for (Common::SharedPtr<SaveLoadMechanismHooks> &hooks : _runtime->getHacks().saveLoadMechanismHooks) {
-		if (hooks->canSaveNow(_runtime.get()))
-			return true;
-	}
-
-	return false;
+	// Modified: always allow saving, including during battles, cutscenes, and animations.
+	return true;
 }
 
 } // End of namespace MTropolis
