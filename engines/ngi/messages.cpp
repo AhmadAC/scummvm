@@ -760,18 +760,7 @@ void MessageQueue::update() {
 }
 
 void MessageQueue::messageQueueCallback1(int par) {
-	if (g_ngi->_isSaveAllowed && par == 16) {
-		if (g_ngi->_globalMessageQueueList->size() && (*g_ngi->_globalMessageQueueList)[0] != 0) {
-			for (uint i = 0; i < g_ngi->_globalMessageQueueList->size(); i++) {
-				if ((*g_ngi->_globalMessageQueueList)[i]->_objectFlags & 1)
-					if ((*g_ngi->_globalMessageQueueList)[i] != this && !(*g_ngi->_globalMessageQueueList)[i]->_isFinished)
-						return;
-			}
-		}
-
-		if (g_ngi->_currentScene)
-			g_ngi->_gameLoader->writeSavegame(g_ngi->_currentScene, "savetmp.sav", "");
-	}
+	g_ngi->_game->messageQueueCallback1(this, par);
 }
 
 void MessageQueue::addCommandToFront(Command *ex) {
@@ -785,7 +774,8 @@ void MessageQueue::addCommandToEnd(Command *ex) {
 void MessageQueue::addCommand(int pos, Command *ex) {
 	Common::List<Command *>::iterator it = _commands.begin();
 
-	for (int i = pos; i > 0; i--)
+	// past the end the command is appended
+	for (int i = pos; i > 0 && it != _commands.end(); i--)
 		++it;
 
 	_commands.insert(it, ex);
@@ -855,6 +845,8 @@ void MessageQueue::next() {
 		if (!(_objectFlags & 4) && (_objectFlags & 1)) {
 			messageQueueCallback1(16);
 		}
+		if (g_ngi->usesEngine2005())
+			wrapDialogRun();
 		Command *ex = _commands.front();
 
 		_commands.pop_front();
@@ -1828,11 +1820,12 @@ void MessageQueue::setObjectCopyForId(int objId, int oldCopyId, int newCopyId) {
 	}
 }
 
+// MessageQueue::activateExCommandsByKind (406360): the exe tests the first command every time
 int MessageQueue::activateExCommandsByKind(int kind) {
 	int res = 0;
 
 	for (uint i = 0; i < getCount(); i++) {
-		Command *ex = getCommandByIndex(i);
+		Command *ex = getCommandByIndex(0);
 
 		if (ex->_cmd == kind) {
 			ex->_cmd = kCmdNone;
@@ -1884,6 +1877,22 @@ void GlobalMessageQueueList::removeQueueById(int id) {
 			disableQueueById(id);
 			return;
 		}
+}
+
+// GlobalMessageQueueList_deleteAllById (403F60)
+void GlobalMessageQueueList::deleteAllById(int dataId) {
+	for (uint i = 0; i < size();) {
+		MessageQueue *queue = _storage[i];
+
+		if (static_cast<uint16>(queue->_id) != dataId) {
+			i++;
+			continue;
+		}
+
+		exCommandList_removeByParId(queue->_listId);
+		remove_at(i);
+		delete queue;
+	}
 }
 
 void GlobalMessageQueueList::disableQueueById(int id) {
@@ -1955,6 +1964,52 @@ void clearGlobalMessageQueueList1() {
 	g_ngi->_globalMessageQueueList->clear();
 }
 
+// exCommandList_removeByParId (4328E0)
+int exCommandList_removeByParId(int parId) {
+	int count = 0;
+
+	for (Common::List<Command *>::iterator it = g_ngi->_exCommandList.begin(); it != g_ngi->_exCommandList.end();) {
+		Command *ex = *it;
+
+		if (ex->_parId != parId) {
+			++it;
+			continue;
+		}
+
+		it = g_ngi->_exCommandList.erase(it);
+
+		if (ex->_excFlags & 2)
+			delete ex;
+
+		count++;
+	}
+
+	return count;
+}
+
+// exCommandList_removeByCmdAndNum (432940)
+int exCommandList_removeByCmdAndNum(int cmd, int messageNum) {
+	int count = 0;
+
+	for (Common::List<Command *>::iterator it = g_ngi->_exCommandList.begin(); it != g_ngi->_exCommandList.end();) {
+		Command *ex = *it;
+
+		if (ex->_cmd != cmd || ex->_messageNum != messageNum) {
+			++it;
+			continue;
+		}
+
+		it = g_ngi->_exCommandList.erase(it);
+
+		if (ex->_excFlags & 2)
+			delete ex;
+
+		count++;
+	}
+
+	return count;
+}
+
 void clearMessages() {
 	while (g_ngi->_exCommandList.size()) {
 		Command *ex = g_ngi->_exCommandList.front();
@@ -1982,9 +2037,15 @@ bool removeMessageHandler(int16 id, int pos) {
 		}
 
 		if (pos == -1 || curPos == pos) {
-			prevItem->nextItem = curItem->nextItem;
+			if (prevItem) {
+				prevItem->nextItem = curItem->nextItem;
+				updateMessageHandlerIndex(prevItem->nextItem, -1);
+			} else {
+				// removeMessageHandler (41E800): the head leaves
+				g_ngi->_messageHandlers = curItem->nextItem;
+			}
+
 			delete curItem;
-			updateMessageHandlerIndex(prevItem->nextItem, -1);
 
 			return true;
 		}
@@ -2004,8 +2065,13 @@ void addMessageHandler(int (*callback)(Command *), int16 id) {
 
 	MessageHandler *curItem = g_ngi->_messageHandlers;
 
-	if (!curItem)
+	if (!curItem) {
+		// addMessageHandler (41E780): an empty list gets the head (no loader fills it)
+		if (g_ngi->usesEngine2006())
+			addMessageHandlerByIndex(callback, 0, id);
+
 		return;
+	}
 
 	int index = 0;
 	for (MessageHandler *i = g_ngi->_messageHandlers->nextItem; i; i = i->nextItem) {
@@ -2203,7 +2269,7 @@ bool runQueueByIdWithAni(AniObject *obj, int queueId, int flags, Scene *scene) {
 	return true;
 }
 
-void postExCommand(int parentId, int keyCode, int x, int y, int f20, int f14) {
+void postExCommand(int parentId, int keyCode, int x, int y, int f14, int f20) {
 	Command *ex = new Command(parentId, kCmdMessage, kMsgResetDest, 0, 0, 0, 1, 0, 0, 0);
 
 	ex->_param = keyCode;
@@ -2211,7 +2277,7 @@ void postExCommand(int parentId, int keyCode, int x, int y, int f20, int f14) {
 	ex->_x = x;
 	ex->_y = y;
 	ex->_invId = f20;
-	ex->_z = f14;
+	ex->_z = f14 & 0xFFFF;
 
 	ex->postMessage();
 }

@@ -87,6 +87,8 @@ class GameVar : public CObject {
 	Common::String _varName;
 	VarValue _value;
 	int _varType;
+	/** lostpilots: the object that serialize made of the node (+36 of the 0x28 byte node) */
+	void *_serializable = nullptr;
 
  public:
 	GameVar();
@@ -101,6 +103,18 @@ class GameVar : public CObject {
 	bool addSubVar(GameVar *subvar);
 	int getSubVarsCount();
 	GameVar *getSubVarByIndex(int idx);
+
+	// The attribute list of a node of the .var tree (pilot7): _firstChild, the children are _subVars.
+	// The caller tests the node (pilot7/framework.h has null safe wrappers)
+	GameVar *getChildByAttrString(const char *name, const char *value);
+	GameVar *getChildByAttrInt(const char *name, int value);
+	GameVar *getAttr(const char *name);
+	int getAttrAsInt(const char *name);
+	double getAttrAsFloat(const char *name);
+	const char *getAttrAsString(const char *name);
+	bool addAttr(GameVar *attr);
+	bool setAttrAsInt(const char *name, int value);
+	bool setAttrAsString(const char *name, const char *value);
 };
 
 class GameProject : public CObject {

@@ -228,11 +228,27 @@ MGMSubItem::MGMSubItem() {
 void AniHandler::attachObject(int objId) {
 	debugC(4, kDebugPathfinding, "AniHandler::addItem(%d)", objId);
 
+	// the 2005 build: AniHandler_attachObjectById (43E370)
+	if (g_ngi->usesEngine2005()) {
+		AniObject *ani = g_ngi->_currentScene->findAniObjectByCopy(objId, -1);
+
+		if (ani)
+			attachObject(ani);
+		return;
+	}
+
 	if (getIndex(objId) == -1) {
 		_items.push_back(MGMItem());
 		_items.back().objId = objId;
 	}
 	resetData(objId);
+}
+
+void AniHandler::attachIfMissing(int objId) {
+	const int idx = getIndex(objId);
+
+	if (idx < 0 || _items[idx].statics.empty())
+		attachObject(objId);
 }
 
 void AniHandler::resetData(int objId) {
@@ -585,7 +601,8 @@ Vector2 AniHandler::getTransitionSize(int objectId, int staticsId1, int staticsI
 
 	if (!_items[idx].transitions[subidx].movement) {
 		clearVisitsList(idx);
-		seekWay(idx, st1idx, st2idx, false, true);
+		// the 2005 builds pass allowReverse in both calls (43CF6F)
+		seekWay(idx, st1idx, st2idx, g_ngi->usesEngine2005(), true);
 
 		if (!_items[idx].transitions[subidx].movement) {
 			clearVisitsList(idx);
@@ -656,6 +673,10 @@ int AniHandler::seekWay(int idx, int st1idx, int st2idx, bool allowReverse, bool
 
 	for (uint i = 0; i < item.movements.size(); i++) {
 		Movement *mov = item.movements[i];
+
+		// the 2005 builds skip a movement that ends in its own statics (43C740)
+		if (g_ngi->usesEngine2005() && mov->_prevStatic == mov->_nextStatic)
+			continue;
 
 		if (mov->_prevStatic == item.statics[st1idx]) {
 			if (item.visitedMovements[i] || (linkedOnly && !mov->_link))
@@ -732,6 +753,10 @@ int AniHandler::getNumMovements(int objectId, int idx1, int idx2) {
 		int from = getStaticIndex(idx, idx1);
 		int to = getStaticIndex(idx, idx2);
 
+		// the original reads before the table for a statics that is not there
+		if (from < 0 || to < 0)
+			return -1;
+
 		debugC(1, kDebugPathfinding, "WWW 6, want idx: %d, off: %d", idx, from + to * _items[idx].statics.size());
 		const MGMSubItem &sub = _items[idx].transitions[from + to * _items[idx].statics.size()];
 
@@ -777,7 +802,7 @@ Common::Point AniHandler::getNumCycles(Movement *mov, int x, int y, int *mult, i
 			while (abs(p1y * newmult + size(0, phase).y) < abs(y)) {
 				sz = mov->_currMovement ? mov->_currMovement->_phases.size() : mov->_phases.size();
 
-				if (phase > sz)
+				if (phase >= sz)
 					break;
 
 				phase++;

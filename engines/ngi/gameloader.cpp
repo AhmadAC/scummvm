@@ -28,9 +28,9 @@
 #include "ngi/statics.h"
 #include "ngi/interaction.h"
 #include "ngi/motion.h"
-#include "ngi/fullpipe/constants.h"
-#include "ngi/fullpipe/scenes.h"
-#include "ngi/fullpipe/floaters.h"
+#include "ngi/adv/fullpipe/constants.h"
+#include "ngi/adv/fullpipe/scenes.h"
+#include "ngi/adv/fullpipe/floaters.h"
 
 namespace NGI {
 
@@ -75,13 +75,13 @@ InteractionController *getGameLoaderInteractionController() {
 }
 
 GameLoader::GameLoader() {
-	_interactionController = new InteractionController();
-	_inputController = new CursorController();
+	_interactionController = g_ngi->_game->createInteractionController();
+	_inputController = g_ngi->_game->createInputController();
 
 	// the queues of the 2015 build run their commands themselves (CMessageQueue::Execute), no handlers
 	if (g_ngi->_gameVersion < 201501) {
 		addMessageHandlerByIndex(global_messageHandler2, 0, 0);
-		insertMessageHandler(global_messageHandler3, 0, 128);
+		insertMessageHandler(g_ngi->_game->messageHandler3(), 0, 128);
 		insertMessageHandler(global_messageHandler4, 0, 1);
 	}
 
@@ -232,8 +232,9 @@ bool GameLoader::setScene(int sceneId, int entranceId) {
 
 	if (_gameVar) {
 		GameVar *states = _gameVar->getSubVarByName("OBJSTATES");
-		GameVar *sg = states->getSubVarByName("SAVEGAME");
-		if (sg || (sg = states->addSubVarAsInt("SAVEGAME", 0)) != nullptr)
+		// guard: the original lookups accept a null node, pilot7.gam has no OBJSTATES
+		GameVar *sg = states ? states->getSubVarByName("SAVEGAME") : nullptr;
+		if (sg || (states && (sg = states->addSubVarAsInt("SAVEGAME", 0)) != nullptr))
 			sg->setSubVarAsInt("Entrance", entranceId);
 	}
 
@@ -258,7 +259,7 @@ bool GameLoader::setScene(int sceneId, int entranceId) {
 
 		AniObject *stobj = g_ngi->_currentScene->findAniObjectByCopy(_heroId);
 		if (stobj) {
-			stobj->_flags &= 0x100;
+			stobj->_flags |= 0x100;
 
 			Command *ex = new Command(stobj->_id, kCmdSetFlags, 256, 0, 0, 0, 1, 0, 0, 0);
 
@@ -334,14 +335,14 @@ bool preloadCallback(WinPreloadItem &pre, int flag) {
 				g_ngi->_scene3 = nullptr;
 			}
 		} else {
-			scene19_setMovements(g_ngi->findScene(pre.preloadId1), pre.param);
+			Fullpipe::scene19_setMovements(g_ngi->findScene(pre.preloadId1), pre.param);
 
 			g_vars->scene18_inScene18p1 = true;
 
 			if (pre.preloadId1 == SC_18) {
 				g_ngi->_gameLoader->saveScenePicAniInfos(SC_18);
 
-				scene18_preload();
+				Fullpipe::scene18_preload();
 			}
 		}
 
@@ -484,6 +485,16 @@ int GameLoader::getSceneTagBySceneId(int sceneId, SceneTag **st) {
 	return -1;
 }
 
+// GameLoader_getSc2BySceneId (4472C0)
+Sc2 *GameLoader::getSc2BySceneId(int sceneId) {
+	for (uint i = 0; i < _sc2array.size(); i++) {
+		if (_sc2array[i]._sceneId == static_cast<int16>(sceneId))
+			return &_sc2array[i];
+	}
+
+	return nullptr;
+}
+
 void GameLoader::applyPicAniInfos(Scene *sc, const PicAniInfoList &picAniInfo) {
 	if (!picAniInfo.size())
 		return;
@@ -569,7 +580,8 @@ PicAniInfoList GameLoader::savePicAniInfos(Scene *sc, int flag1, int flag2) {
 	PicAniInfoList res;
 	res.reserve(numInfos);
 
-	for (uint i = 0; i < sc->_pictureObjects.size(); i++) {
+	// GameLoader_savePicAniInfos (44A490): the list starts at the second picture
+	for (uint i = g_ngi->_gameVersion < 200408 ? 1 : 0; i < sc->_pictureObjects.size(); i++) {
 		PictureObject *obj = sc->_pictureObjects[i];
 
 		if (obj && ((obj->_flags & flag1) == flag1) && ((obj->_objectFlags & flag2) == flag2)) {

@@ -52,9 +52,10 @@ enum CommandKind {
 	kCmdStartAnimEx = 8,
 	kCmdUnused9 = 9,              // no-op in the original
 	kCmdShow2 = 10,
-	kCmdUnused11 = 11,            // no-op
+	kCmdUnused11 = 11,            // no-op; the dialog say of the 2005 build
 	kCmdUnused12 = 12,            // no-op
 	kCmdMessage = 17,             // Android MESSAGE, _messageNum selects the message
+	kCmdPostQueueHead = 23,       // 200408: posts the first command of the queue of the ani
 	kCmdQueue = 18,               // Android QUEUE
 	kCmdMoveToStatic = 19,
 	kCmdStartSliding = 20,        // Android START_SLIDING
@@ -106,6 +107,7 @@ enum MessageKind {
 	kMsgSetScene = 62,
 	kMsgResetDest = 64,           // Android MSG_RESETDEST
 	kMsgInventory = 65,           // _auxParam selects slide (10) or item click (11)
+	kMsgRButtonDown2004 = 38,     // 200408: the right button, handled as the left click without the scroll offset
 	kMsgRButtonDown = 107
 };
 
@@ -289,6 +291,9 @@ class MessageQueue : public GameObject {
 
 	void setObjectCopy(int key1, int key2);
 
+	/** MessageQueue_next (430A40, 200502): the dialog animations get the flag 0x80 around say */
+	void wrapDialogRun();
+
 	/** `ani` will own `this` if `run` returns true; from _gameVersion >= 201501 the scene owns the
 	    queue (Scene::runQueueObject) and polls it in CScene::Update */
 	bool run(AniObject *ani);
@@ -412,6 +417,8 @@ public:
 	void deleteQueueById(int id);
 	void removeQueueById(int id);
 	void disableQueueById(int id);
+	/** GlobalMessageQueueList_deleteAllById (403F60): the queues of the data id and their commands */
+	void deleteAllById(int dataId);
 	/** `msg` becomes owned by `this` */
 	void addMessageQueue(MessageQueue *msg);
 	void clear();
@@ -439,6 +446,10 @@ void clearMessageHandlers();
 void processMessages();
 void updateGlobalMessageQueue(int id, int objid);
 void clearMessages();
+/** exCommandList_removeByParId (4328E0): the pending commands of the queue (_parId), the count */
+int exCommandList_removeByParId(int parId);
+/** exCommandList_removeByCmdAndNum (432940): the pending commands of kind and number, the count */
+int exCommandList_removeByCmdAndNum(int cmd, int messageNum);
 void clearGlobalMessageQueueList();
 void clearGlobalMessageQueueList1();
 /** Id of a queue of the Android build (_gameVersion >= 201509); never given twice */
@@ -446,7 +457,7 @@ int newQueueId();
 
 bool runQueue(int queueId, int flags);
 bool runQueueByIdWithAni(AniObject *obj, int queueId, int flags, Scene *scene = nullptr);
-void postExCommand(int parentId, int keyCode, int x, int y, int f20, int f16);
+void postExCommand(int parentId, int keyCode, int x, int y, int f14, int f20);
 
 } // End of namespace NGI
 

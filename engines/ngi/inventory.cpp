@@ -95,7 +95,8 @@ Inventory2::Inventory2() {
 	_picture = nullptr;
 	_isInventoryOut = false;
 	_isLocked = 0;
-	_topOffset = -65;
+	// the 2005 build hides the panel one step further up
+	_topOffset = g_ngi->usesEngine2005() ? -72 : -65;
 }
 
 Inventory2::~Inventory2() {
@@ -244,6 +245,11 @@ void Inventory2::setItemArea(int16 sceneId, const Common::Rect &area, int interv
 void Inventory2::recalcItemPos() {
 	debugC(2, kDebugInventory, "recalcItemPos()");
 
+	if (g_ngi->usesEngine2005()) {
+		recalcItemPos2005();
+		return;
+	}
+
 	_scene = g_ngi->findScene(_sceneId);
 
 	if (!_scene)
@@ -281,19 +287,26 @@ void Inventory2::recalcItemPos() {
 	int itemX = 9;
 	int itemY = 0;
 
-	for (uint i = 0; i < _scene->_pictureObjects.size(); i++) {
+	// Inventory_recalcItemPos (44D6A0): from the second picture, the first pool item that matches
+	for (uint i = g_ngi->_gameVersion < 200408 ? 1 : 0; i < _scene->_pictureObjects.size();) {
 		PictureObject *pic = _scene->_pictureObjects[i];
+		bool removed = false;
 
 		for (uint j = 0; j < _itemsPool.size(); j++) {
 			if (_itemsPool[j].pictureObjectNormal == pic->_id) {
 				if (pic->_copyId) {
 					_scene->removePicture(pic);
 					delete pic;
+					removed = true;
 				} else {
 					pic->_flags &= 0xFFFB;
 				}
+				break;
 			}
 		}
+
+		if (!removed)
+			i++;
 	}
 
 	for (uint i = 0; i < _inventoryItems.size(); i++) {
@@ -331,6 +344,11 @@ void Inventory2::recalcItemPos() {
 }
 
 void Inventory2::render() {
+	if (g_ngi->usesEngine2005()) {
+		render2005();
+		return;
+	}
+
 	if (!_scene)
 		return;
 

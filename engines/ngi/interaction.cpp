@@ -178,7 +178,31 @@ void InteractionController::onStartQueue() {
 void InteractionController::sortInteractions(int sceneId) {
 	static_compSceneId = sceneId;
 
-	Common::sort(_interactions.begin(), _interactions.end(), InteractionController::compareInteractions);
+	if (g_ngi->_gameVersion >= 201501) {
+		Common::sort(_interactions.begin(), _interactions.end(), InteractionController::compareInteractions);
+		return;
+	}
+
+	// InteractionController_sortInteractions (453710): a stable bubble sort of a copy
+	Common::Array<Interact *> sorted;
+	for (Interact *interact : _interactions)
+		sorted.push_back(interact);
+
+	bool swapped;
+	do {
+		swapped = false;
+
+		for (uint i = 0; i + 1 < sorted.size(); i++) {
+			if (!compareInteractions(sorted[i], sorted[i + 1])) {
+				SWAP(sorted[i], sorted[i + 1]);
+				swapped = true;
+			}
+		}
+	} while (swapped);
+
+	_interactions.clear();
+	for (Interact *interact : sorted)
+		_interactions.push_back(interact);
 }
 
 bool InteractionController::handleInteraction(AniObject *subj, VisibleObject *obj, int invId) {
@@ -264,13 +288,14 @@ bool InteractionController::handleInteraction(AniObject *subj, VisibleObject *ob
 		if (obj->_objtype == kObjTypeStaticANIObject) {
 			AniObject *ani = static_cast<AniObject *>(obj);
 
-			if (inter->_flags & 1) {
-				if (!ani->isIdle())
-					return false;
+			// InteractionController_handleInteraction (452790): the object must be idle in any case
+			if (!ani->isIdle())
+				return false;
 
-				if (ani->_flags & 0x100)
-					return false;
-			} else if (inter->_objectStaticId != 0) {
+			if (ani->_flags & 0x100)
+				return false;
+
+			if (inter->_objectStaticId != 0 && (inter->_flags & 1)) {
 				if (ani->currMovement() || ani->currStatics() == nullptr || ani->currStatics()->_id != inter->_objectStaticId) {
 					mq = ani->moveToStatic(inter->_objectStaticId);
 					if (!mq)
@@ -617,6 +642,14 @@ bool Interact::load(MfcArchive &file) {
 	return true;
 }
 
+static int stateOfObject(VisibleObject *object) {
+	// guard: the original reads the name of the object without a test
+	if (!object)
+		return 0;
+
+	return g_ngi->_game->stateOfObject(object->getName());
+}
+
 bool Interact::canRun(VisibleObject *obj1, VisibleObject *obj2, int invId) {
 	if (_activity < 0.9999f)
 		return false;
@@ -651,22 +684,27 @@ bool Interact::canRun(VisibleObject *obj1, VisibleObject *obj2, int invId) {
 	if ((_cursorObjectId != invId && _cursorObjectId != -1 && _cursorObjectId != -2) || (!invId && _cursorObjectId == -2))
 		return false;
 
+	// Interact_canRun (451D20): the states of the 2005 build are logic variables of the object names
 	if (_objectState1) {
+		const int state = stateOfObject(obj1);
+
 		if (_flags & 0x10) {
-			if ((g_ngi->getStateId(obj1->getName()) & _objectState1) == 0)
+			if ((state & _objectState1) == 0)
 				return false;
 		} else {
-			if (g_ngi->getStateId(obj1->getName()) != _objectState1)
+			if (state != _objectState1)
 				return false;
 		}
 	}
 
 	if (_objectState2) {
+		const int state = stateOfObject(obj2);
+
 		if (_flags & 0x10) {
-			if ((g_ngi->getStateId(obj2->getName()) & _objectState2) == 0)
+			if ((state & _objectState2) == 0)
 				return false;
 		} else {
-			if (g_ngi->getStateId(obj2->getName()) != _objectState2)
+			if (state != _objectState2)
 				return false;
 		}
 	}

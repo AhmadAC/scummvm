@@ -20,6 +20,7 @@
  */
 
 #include "common/endian.h"
+#include "common/random.h"
 #include "common/util.h"
 #include "hollywood/runaway/runaway1/font.h"
 #include "hollywood/runaway/runaway1/graphics.h"
@@ -57,29 +58,41 @@ bool RunawayFont::loadTurtleDemo(Common::Array<byte> pixels, const Common::Array
 	return true;
 }
 
-bool RunawayActor::loadTurtleDemo(bool interior) {
+static uint turtleSpriteChunkCount(uint set) {
+	switch (set) {
+	case 1: return 203;
+	case 2: return 406;
+	case 3: return 404;
+	case 4: case 5: return 202;
+	default: return 0;
+	}
+}
+
+bool RunawayActor::loadTurtle(uint set, uint base) {
 	Common::File file;
-	if (!file.open("RESOURCE.SP2") || file.readUint32LE() != 406 * 4)
+	const uint count = turtleSpriteChunkCount(set);
+	if (!file.open(Common::Path(Common::String::format("RESOURCE.SP%u", set))) || file.readUint32LE() != count * 4)
 		return false;
-	const uint base = interior ? 303 : 101;
+	_turtleSet = set;
 	Common::Array<byte> palette;
-	if (!readRunawayIndexedChunk(file, 4, 406, base, palette) || palette.size() % 2 || palette.size() > 0x20000 ||
-			!readRunawayIndexedChunk(file, 4, 406, base + 1, _descriptors) || _descriptors.size() != kFacings * kFrames * 32 ||
-			!readRunawayIndexedChunk(file, 4, 406, base + 10, _headDescriptors) || _headDescriptors.size() != kHeadFacings * 38 * 32)
+	if (!readRunawayIndexedChunk(file, 4, count, base, palette) || palette.size() % 2 || palette.size() > 0x20000 ||
+			!readRunawayIndexedChunk(file, 4, count, base + 1, _descriptors) || _descriptors.size() != kFacings * kFrames * 32 ||
+			!readRunawayIndexedChunk(file, 4, count, base + 10, _headDescriptors) || _headDescriptors.size() != kHeadFacings * 38 * 32)
 		return false;
 	for (uint i = 0; i < kFacings; ++i) {
-		if (!readRunawayIndexedChunk(file, 4, 406, base + 2 + i, _banks[i]))
+		if (!readRunawayIndexedChunk(file, 4, count, base + 2 + i, _banks[i]))
 			return false;
 	}
 	for (uint i = 0; i < kHeadFacings; ++i) {
-		if (!readRunawayIndexedChunk(file, 4, 406, base + 11 + i, _headBanks[i]))
+		if (!readRunawayIndexedChunk(file, 4, count, base + 11 + i, _headBanks[i]))
 			return false;
 	}
 	_width = _height = 600;
 	_anchorX = 300;
 	_anchorY = 485;
 	_headFrames = 38;
-	_headHeight = 176;
+	// SP1 head frames end at row 166. Keep the standing body's neck below it.
+	_headHeight = set == 1 ? 167 : 176;
 	_wideIndices = true;
 	_loadedModel = base;
 	_idleChunk = -1;
@@ -95,46 +108,89 @@ bool RunawayActor::loadTurtleDemo(bool interior) {
 	return setFrame(1, 0);
 }
 
-bool RunawayActor::loadTurtleDemoAction(byte facing, uint action, Common::Array<byte> &descriptors, Common::Array<byte> &bank) {
+static const byte kActionFrames[] = {41, 19, 36, 11, 12, 12, 17};
+
+static uint turtleActionLength(uint set, uint action) {
+	if (action == 1 && set >= 3)
+		return 39;
+	if (action == 3 && set >= 3)
+		return 38;
+	return kActionFrames[action - 1];
+}
+
+bool RunawayActor::loadTurtleAction(byte facing, uint action, Common::Array<byte> &descriptors, Common::Array<byte> &bank) {
 	// Each of six directions has seven action banks after the head sprites.
 	static const byte directions[] = {0, 1, 0, 2, 3, 4, 0, 5};
-	static const byte frames[] = {41, 19, 36, 11, 12, 12, 17};
-	if (!_wideIndices || facing >= ARRAYSIZE(directions) || !action || action > ARRAYSIZE(frames))
+	if (!_wideIndices || facing >= ARRAYSIZE(directions) || !action || action > ARRAYSIZE(kActionFrames))
 		return false;
 	const uint chunk = _loadedModel + 17 + 2 * (directions[facing] * 7 + action - 1);
 	Common::File file;
-	if (!file.open("RESOURCE.SP2") || file.readUint32LE() != 406 * 4 ||
-			!readRunawayIndexedChunk(file, 4, 406, chunk, descriptors) || descriptors.size() != 100 * 32 ||
-			!readRunawayIndexedChunk(file, 4, 406, chunk + 1, bank))
+	const uint count = turtleSpriteChunkCount(_turtleSet);
+	if (!file.open(Common::Path(Common::String::format("RESOURCE.SP%u", _turtleSet))) || file.readUint32LE() != count * 4 ||
+			!readRunawayIndexedChunk(file, 4, count, chunk, descriptors) || descriptors.size() != 100 * 32 ||
+			!readRunawayIndexedChunk(file, 4, count, chunk + 1, bank))
 		return false;
-	descriptors.resize(frames[action - 1] * 32);
+	descriptors.resize(turtleActionLength(_turtleSet, action) * 32);
 	return true;
 }
 
-bool RunawayActor::loadTurtleDemoReach(byte facing, uint action) {
-	return loadTurtleDemoAction(facing, action, _actionDescriptors, _actionBank);
+void RunawayActor::buildTurtleActionFrames(uint action, uint trim, Common::RandomSource &random, Common::Array<byte> &frames) const {
+	// SP2 contains two extra scratch frames that the game never plays.
+	const uint length = action == 1 && _turtleSet == 2 ? 39 : turtleActionLength(_turtleSet, action);
+	assert(trim < length);
+	const uint count = length - trim;
+	frames.clear();
+	if (action == 3) {
+		// Thinking holds the pose before the blink cel. SP2 skips the hold.
+		const uint blink = _turtleSet == 1 ? 20 : 22;
+		for (uint i = 0; i < blink; ++i)
+			frames.push_back(i);
+		const uint hold = _turtleSet == 2 ? 0 : (1 + random.getRandomNumber(9)) * 10;
+		for (uint i = 0; i < hold; ++i) {
+			if (i && frames.back() != blink && !random.getRandomNumber(24)) {
+				for (uint j = 0; j < 3; ++j)
+					frames.push_back(blink);
+			} else {
+				frames.push_back(blink - 1);
+			}
+		}
+		for (uint i = count - 15; i < count; ++i)
+			frames.push_back(i);
+		return;
+	}
+	for (uint i = 0; i < count; ++i)
+		frames.push_back(i);
+}
+
+bool RunawayActor::loadTurtleReach(byte facing, uint action) {
+	return loadTurtleAction(facing, action, _actionDescriptors, _actionBank);
 }
 
 namespace Runaway2 {
 
 bool RoomGraphic::load(ChunkArchive &archive, uint chunk, Format format) {
-	_format = format;
-	Common::Array<byte> descriptors;
+	Common::Array<byte> data;
+	if (!archive.readVariableChunk(chunk, data))
+		return false;
 	if (format == kAnimation) {
-		if (!archive.readVariableChunk(chunk, descriptors) || descriptors.size() < 2 ||
-				!archive.readVariableChunk(chunk + 1, _data))
-			return false;
-		return loadAnimation(descriptors, Common::move(_data));
-	} else if (format == kPackedAnimation) {
-		return archive.readVariableChunk(chunk, descriptors) && loadPackedAnimation(Common::move(descriptors));
-	} else {
-		if (!archive.readVariableChunk(chunk, _data) || _data.size() < 2)
-			return false;
-		_offsets.resize(1);
-		_runs.resize(1);
-		_offsets[0] = 2;
-		_runs[0] = READ_LE_UINT16(_data.data());
+		Common::Array<byte> pixels;
+		return archive.readVariableChunk(chunk + 1, pixels) && loadAnimation(data, Common::move(pixels));
 	}
+	if (format == kPackedAnimation)
+		return loadPackedAnimation(Common::move(data));
+	return loadPatch(Common::move(data), format);
+}
+
+bool RoomGraphic::loadPatch(Common::Array<byte> data, Format format) {
+	assert(format == kPatch || format == kMask || format == kGlass);
+	if (data.size() < 2)
+		return false;
+	_format = format;
+	_data = Common::move(data);
+	_offsets.resize(1);
+	_runs.resize(1);
+	_offsets[0] = 2;
+	_runs[0] = READ_LE_UINT16(_data.data());
 	return validate();
 }
 
@@ -222,8 +278,22 @@ Common::Rect RoomGraphic::bounds(uint frame) const {
 	return rect;
 }
 
+bool RoomGraphic::covers(uint frame, int x, int y) const {
+	if (_format != kAnimation || frame >= frameCount())
+		return false;
+	uint at = _offsets[frame];
+	for (uint j = 0; j < _runs[frame]; ++j) {
+		const byte *span = &_data[at];
+		const int dx = x - READ_LE_UINT16(span);
+		if (y == READ_LE_UINT16(span + 2) && dx >= 0 && dx < span[5])
+			return true;
+		at += 6 + span[5] * (2 + span[4]);
+	}
+	return false;
+}
+
 void RoomGraphic::draw(Graphics::ManagedSurface &surface, Common::Point origin, uint frame, const Graphics::ManagedSurface *background) const {
-	if (frame >= frameCount() || (_format == kMask && !background))
+	if (frame >= frameCount() || ((_format == kMask || _format == kGlass) && !background))
 		return;
 	uint at = _offsets[frame];
 	for (uint j = 0; j < _runs[frame]; ++j) {
@@ -239,16 +309,29 @@ void RoomGraphic::draw(Graphics::ManagedSurface &surface, Common::Point origin, 
 		const int first = MAX(0, -x), last = MIN<int>(count, surface.w - x);
 		if (y < 0 || y >= surface.h || first >= last)
 			continue;
-		const uint16 *src = nullptr;
-		if (_format == kMask) {
-			// A foreground mask restores room pixels over the moving actors.
+		const uint16 *room = nullptr;
+		const bool glass = _format == kGlass && alpha;
+		if (_format == kMask || glass) {
 			if (roomY >= background->h || roomX + last > background->w)
 				continue;
-			src = (const uint16 *)background->getBasePtr(roomX, roomY);
+			room = (const uint16 *)background->getBasePtr(roomX, roomY);
 		}
 		uint16 *out = (uint16 *)surface.getBasePtr(x + first, y);
+		if (!alpha) {
+			if (room) {
+				memcpy(out, room + first, (last - first) * sizeof(uint16));
+				continue;
+			}
+#ifdef SCUMM_LITTLE_ENDIAN
+			memcpy(out, pixels + first * 2, (last - first) * sizeof(uint16));
+			continue;
+#endif
+		}
 		for (int k = first; k < last; ++k, ++out) {
-			const uint16 color = src ? src[k] : READ_LE_UINT16(pixels + k * stride);
+			// The background already includes the glass. Only tint pixels drawn over it.
+			if (glass && *out == room[k])
+				continue;
+			const uint16 color = _format == kMask ? room[k] : READ_LE_UINT16(pixels + k * stride);
 			*out = alpha ? blendRunaway565(color, *out, pixels[k * stride + stride - 1]) : color;
 		}
 	}

@@ -35,40 +35,125 @@
 namespace Hollywood {
 namespace Runaway2 {
 
-bool RunawayEngine::playMovie(uint index) {
 #ifdef USE_BINK
-	const Common::String name = index == 2 ? "DATAVI02.001" : Common::String::format("DATAVB%02u.001", index);
+namespace {
+
+// The Windows demos use one-based frame numbers for the opening and its sound cues.
+struct DemoMovieTiming {
+	uint16 introFrames;
+	uint16 introLogoFrames;
+	uint16 cueFrames[12];
+};
+
+const DemoMovieTiming &movieTiming(Common::Language language) {
+	static const DemoMovieTiming english = {1539, 170, {19, 145, 235, 393, 540, 623, 783, 961, 1076, 1204, 1301, 1464}};
+	static const DemoMovieTiming french = {1458, 170, {19, 145, 240, 384, 548, 630, 785, 932, 1075, 1214, 1276, 1392}};
+	static const DemoMovieTiming german = {1600, 264, {4, 120, 248, 443, 589, 677, 823, 987, 1123, 1284, 1392, 1534}};
+	switch (language) {
+	case Common::FR_FRA: return french;
+	case Common::DE_DEU: return german;
+	default: return english;
+	}
+}
+
+} // End of anonymous namespace
+
+bool RunawayEngine::openMovie(Video::BinkDecoder &decoder, const Common::String &name) {
 	Common::ScopedPtr<Common::File> file(new Common::File);
 	Common::File book;
-	byte header[1024];
+	Common::SharedPtr<byte> header(new byte[1024], Common::ArrayDeleter<byte>());
 	if (!file->open(Common::Path(name)) || file->size() < 1024 || file->size() > INT32_MAX ||
-			file->read(header, sizeof(header)) != sizeof(header) || !book.open("DATAVC00.000") ||
-			!restoreRunawayBinkHeader(book, name.c_str(), header))
+			file->read(header.get(), 1024) != 1024 || !book.open("DATAVC00.000") ||
+			!restoreRunawayBinkHeader(book, name.c_str(), header.get()))
 		return false;
 	Common::Array<Common::SharedPtr<Common::SeekableReadStream> > parts;
-	parts.push_back(Common::SharedPtr<Common::SeekableReadStream>(new Common::MemoryReadStream(header, sizeof(header))));
+	parts.push_back(Common::SharedPtr<Common::SeekableReadStream>(new Common::MemoryReadStream(header, 1024)));
 	const uint32 size = file->size();
-	parts.push_back(Common::SharedPtr<Common::SeekableReadStream>(new Common::SeekableSubReadStream(file.release(), sizeof(header), size, DisposeAfterUse::YES)));
-	Video::BinkDecoder decoder;
+	parts.push_back(Common::SharedPtr<Common::SeekableReadStream>(new Common::SeekableSubReadStream(file.release(), 1024, size, DisposeAfterUse::YES)));
 	if (!decoder.loadStream(new Common::ConcatReadStream(parts)) || !decoder.setOutputPixelFormat(_screen.format))
 		return false;
-	switch (index) {
-	case 0: decoder.setEndFrame(1538); break;
-	case 1: decoder.setEndFrame(911); break;
-	case 2: decoder.setEndFrame(169); break;
-	case 14: decoder.setEndFrame(1172); break;
-	case 19: decoder.setEndFrame(385); break;
-	case 24: decoder.setEndFrame(382); break;
+	// The sound tracks are separate channels of a single surround mix.
+	for (uint i = 1; i < decoder.getAudioTrackCount(); ++i)
+		decoder.setAudioTrackMute(i, false);
+	return true;
+}
+#endif
+
+bool RunawayEngine::playTitle(const RoomGraphic &title, bool ending) {
+	// Each frame adds one character. The original pauses before the first
+	// letter of each new word, including in the closing title.
+	static const struct {
+		byte english[7];
+		byte spanish[7];
+	} breaks[] = {
+		{{2, 9, 11, 14},       {2, 10, 12, 14}},
+		{{2, 9},               {2, 9}},
+		{{2, 9, 13, 15},       {2, 5, 11, 14, 17}},
+		{{2, 4, 7, 12, 16, 19}, {2, 4, 10, 13, 17, 19}},
+		{{2, 9, 11, 14},       {2, 7, 9}},
+		{{2, 5, 12, 17, 19},   {2, 4, 10, 16, 19}},
+		{{2, 4},               {}}
+	};
+	const auto &words = breaks[(ending ? kEpilogue : chapterNumber()) - 1];
+	const byte *nextBreak = _strings.language() == Common::ES_ESP ? words.spanish : words.english;
+	_screen.clear(0);
+	const Common::Point origin(0, kRunawayViewportTop);
+	for (uint i = 0; i < title.frameCount(); ++i) {
+		const bool wordBreak = *nextBreak && i == *nextBreak;
+		if (wordBreak)
+			++nextBreak;
+		const uint32 start = _system->getMillis();
+		const uint32 delay = (wordBreak ? 2 : 1) * (100 + randomVariant(15) * 20);
+		while (_system->getMillis() - start < delay) {
+			if (skipPresentation())
+				return false;
+			_system->delayMillis(5);
+		}
+		_audio.playInventorySound(120 + randomVariant(4));
+		title.draw(_screen, origin, i);
+		present(_screen);
 	}
-	if (index == 19) {
-		// Its four tracks are the front, center, LFE and surround mix.
-		for (uint i = 1; i < decoder.getAudioTrackCount(); ++i)
-			decoder.setAudioTrackMute(i, false);
+	_audio.playInventorySound(126);
+	const uint32 start = _system->getMillis();
+	while (_system->getMillis() - start < 4000) {
+		if (skipPresentation())
+			return false;
+		_system->delayMillis(5);
 	}
+	return true;
+}
+
+bool RunawayEngine::playMovie(uint index) {
+#ifdef USE_BINK
 	CursorMan.showMouse(false);
+	if (!_demo && index == 10) {
+		if (!playTitle(_graphics[28], false)) {
+			skipChapterOneIntro();
+			return true;
+		}
+		_audio.playMusic(5);
+	}
+	const Common::String name = _demo && index == 2 ? "DATAVI02.001" :
+		Common::String::format("DATAV%c%02u.001", chapterFour() ? 'B' : 'A', index);
+	Video::BinkDecoder decoder;
+	if (!openMovie(decoder, name))
+		return false;
+	const DemoMovieTiming &timing = movieTiming(_strings.language());
+	if (chapterFour()) {
+		switch (index) {
+		case 0: decoder.setEndFrame(timing.introFrames - 1); break;
+		case 1: decoder.setEndFrame(911); break;
+		case 2: decoder.setEndFrame(timing.introLogoFrames - 1); break;
+		case 14: decoder.setEndFrame(1172); break;
+		case 19: decoder.setEndFrame(385); break;
+		case 24: decoder.setEndFrame(382); break;
+		}
+	} else if (index == 1) {
+		decoder.setEndFrame(540);
+	}
 	_screen.clear(0);
 	_system->copyRectToScreen(_screen.getPixels(), _screen.pitch, 0, 0, _screen.w, _screen.h);
-	if (index == 0)
+	if (_demo && index == 0)
 		_audio.playMusic(3);
 	decoder.start();
 	bool skipped = false;
@@ -84,29 +169,33 @@ bool RunawayEngine::playMovie(uint index) {
 		if (!skipped && decoder.needsUpdate()) {
 			const Graphics::Surface *frame = decoder.decodeNextFrame();
 			const int number = decoder.getCurFrame() + 1;
-			if (index == 0) {
-				static const uint16 cueFrames[] = {19, 145, 235, 393, 540, 623, 783, 961, 1076, 1204, 1301, 1464};
-				for (uint i = 0; i < ARRAYSIZE(cueFrames); ++i) {
-					if (number == cueFrames[i])
+			if (_demo && index == 0) {
+				for (uint i = 0; i < ARRAYSIZE(timing.cueFrames); ++i) {
+					if (number == timing.cueFrames[i])
 						_audio.playEffect(150 + i);
 				}
 			}
-			if (index == 1 && number == 695)
+			if (_demo && index == 1 && number == 695)
 				_audio.playEffect(162);
-			if (index == 14) {
+			uint32 line = 0;
+			if (!chapterFour()) {
+				line = chapterOneMovieLine(index, number);
+			} else if (_demo && index == 14) {
 				static const uint16 narration[] = {101, 531, 921};
 				for (uint i = 0; i < ARRAYSIZE(narration); ++i) {
-					if (number == narration[i]) {
-						_speechIndex = _audio.findLine(kShelter * 10000U + 71000 + (5 + i) * 10);
-						startLine();
-					}
+					if (number == narration[i])
+						line = kShelter * 10000U + 71000 + (5 + i) * 10;
 				}
-				if (_speechIndex >= 0 && !_audio.speaking() && (int32)(_system->getMillis() - _speechEnd) >= 0)
-					advanceSpeech();
 			}
+			if (line) {
+				_speechIndex = _audio.findLine(line);
+				startLine();
+			}
+			if (_speechIndex >= 0 && !_audio.speaking() && (int32)(_system->getMillis() - _speechEnd) >= 0)
+				advanceSpeech();
 			if (frame && frame->w <= _screen.w && frame->h <= _screen.h) {
 				_screen.copyRectToSurface(*frame, (_screen.w - frame->w) / 2, (_screen.h - frame->h) / 2, Common::Rect(frame->w, frame->h));
-				if (index == 14 && ConfMan.getBool("subtitles")) {
+				if ((!_demo || index == 14) && ConfMan.getBool("subtitles")) {
 					_screen.fillRect(Common::Rect(0, kRunawayViewportTop + kRunawayViewportHeight, _screen.w, _screen.h), 0);
 					if (!_subtitle.empty())
 						drawSubtitle(0);
@@ -117,7 +206,11 @@ bool RunawayEngine::playMovie(uint index) {
 			_system->delayMillis(5);
 		}
 	}
-	_audio.stopEffect();
+	if (skipped && !_demo && index == 10)
+		skipChapterOneIntro();
+	_audio.stopEffects();
+	if (!skipped && !shouldQuit() && chapterFour() && !_demo && index == 19)
+		_audio.playEffect(55);
 	_audio.stopSpeech();
 	_speechIndex = -1;
 	_subtitle.clear();
@@ -127,9 +220,13 @@ bool RunawayEngine::playMovie(uint index) {
 #endif
 }
 
-bool RunawayEngine::skipPresentation() {
+bool RunawayEngine::skipPresentation(bool allowSkipLine) {
 	Common::Event event;
 	while (_eventMan->pollEvent(event)) {
+		if (allowSkipLine && _speechIndex >= 0 && event.type == Common::EVENT_CUSTOM_ENGINE_ACTION_START && event.customType == kSkip) {
+			advanceSpeech();
+			continue;
+		}
 		if (event.type == Common::EVENT_LBUTTONDOWN || event.type == Common::EVENT_RBUTTONDOWN ||
 				(event.type == Common::EVENT_CUSTOM_ENGINE_ACTION_START &&
 				(event.customType == kCancelAction || event.customType == kSkip || event.customType == kPauseMenu)))
@@ -143,8 +240,12 @@ bool RunawayEngine::playCredits() {
 	Common::Array<byte> data;
 	Graphics::ManagedSurface roll;
 	RoomGraphic portraits;
-	if (!file.open("RESOURCE.000") || !readRunawayIndexedChunk(file, 24, 312, 149, data) ||
-			!decodeRunawaySurface(data, 400, 8510, roll) || !readRunawayIndexedChunk(file, 24, 312, 150, data) ||
+	if (!file.open("RESOURCE.000") || !readRunawayIndexedChunk(file, 24, 312, 149, data))
+		return false;
+	const uint rollWidth = 400;
+	const uint rollHeight = data.size() / (rollWidth * 2);
+	if (rollHeight < kRunawayViewportHeight || rollHeight > INT16_MAX || !decodeRunawaySurface(data, rollWidth, rollHeight, roll) ||
+			!readRunawayIndexedChunk(file, 24, 312, 150, data) ||
 			!portraits.loadPackedAnimation(Common::move(data)) || portraits.frameCount() != 66)
 		return false;
 	// The pictures alternate at these musical cues, measured in milliseconds

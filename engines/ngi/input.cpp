@@ -30,7 +30,7 @@
 #include "ngi/statics.h"
 #include "ngi/interaction.h"
 #include "ngi/xmlnode.h"
-#include "ngi/fullpipe/constants.h"
+#include "ngi/adv/fullpipe/constants.h"
 
 namespace NGI {
 
@@ -273,18 +273,20 @@ const char *input_cheats[] = {
 };
 
 void NGIEngine::defHandleKeyDown(int key) {
+	if (_currentCheat != -1) {
+		if (toupper(key) != input_cheats[_currentCheat][_currentCheatPos]) {
+			// a wrong key is tested again as the first letter
+			_currentCheat = -1;
+			_currentCheatPos = 0;
+		}
+	}
+
 	if (_currentCheat == -1) {
 		for (int i = 0; input_cheats[i][0]; i++)
 			if (toupper(key) == input_cheats[i][0]) {
 				_currentCheat = i;
 				_currentCheatPos = 1;
 			}
-
-		return;
-	}
-
-	if (toupper(key) != input_cheats[_currentCheat][_currentCheatPos]) {
-		_currentCheat = -1;
 
 		return;
 	}
@@ -330,66 +332,7 @@ void NGIEngine::winArcade() {
 }
 
 void NGIEngine::updateCursorCommon() {
-	VisibleObject *ani = _currentScene->findAniObjectAtPos(_mouseVirtX, _mouseVirtY);
-
-	PictureObject *pic = _currentScene->findPictureObjectAtPos(_mouseVirtX, _mouseVirtY);
-	if (!ani || (pic && pic->_z < ani->_z))
-		ani = pic;
-
-	int selId = getGameLoaderInventory()->getSelectedItemId();
-
-	_objectAtCursor = ani;
-
-	if (ani) {
-		_objectIdAtCursor = ani->_id;
-
-		if (!selId && ani->_id >= _minCursorId && ani->_id <= _maxCursorId) {
-			selId = _objectIdCursors[ani->_id - _minCursorId];
-			if (selId) {
-				_cursorId = selId;
-				return;
-			}
-		}
-		if (canInteractAny(_aniMan, ani, selId)) {
-			_cursorId = selId > 0 ? PIC_CSR_ITN_INV : PIC_CSR_ITN;
-			return;
-		}
-		if (selId) {
-			_cursorId = PIC_CSR_DEFAULT_INV;
-			return;
-		}
-		if (_objectIdAtCursor == ANI_LIFTBUTTON && ani->_objtype == kObjTypeStaticANIObject && lift_getButtonIdP(static_cast<AniObject *>(ani)->currStatics()->_id)) {
-			_cursorId = PIC_CSR_LIFT;
-			return;
-		}
-		if (_sceneRect.right - _mouseVirtX < 47 && _sceneRect.right < _sceneWidth - 1) {
-			_cursorId = PIC_CSR_GOFAR_R;
-			return;
-		}
-		if (_mouseVirtX - _sceneRect.left < 47 && _sceneRect.left > 0) {
-			_cursorId = PIC_CSR_GOFAR_L;
-			return;
-		}
-		_cursorId = PIC_CSR_DEFAULT;
-		return;
-	} else {
-		_objectIdAtCursor = 0;
-
-		if (selId) {
-			_cursorId = PIC_CSR_DEFAULT_INV;
-			return;
-		}
-		if (_sceneRect.right - _mouseVirtX < 47 && _sceneRect.right < _sceneWidth - 1) {
-			_cursorId = PIC_CSR_GOFAR_R;
-			return;
-		}
-		if (_mouseVirtX - _sceneRect.left < 47 && _sceneRect.left > 0) {
-			_cursorId = PIC_CSR_GOFAR_L;
-			return;
-		}
-	}
-
-	_cursorId = PIC_CSR_DEFAULT;
+	_game->updateCursorCommon();
 }
 
 void NGIEngine::initArcadeKeys(const char *varname) {
@@ -414,24 +357,42 @@ void NGIEngine::processArcade(Command *cmd) {
 	if (!g_ngi->_aniMan2)
 		return;
 
+	const int manX = g_ngi->_aniMan2->pivotX();
+	const int clickX = cmd->_sceneClickX;
+	const int size = (int)_arcadeKeys.size();
 	int idx;
 
-	if (cmd->_sceneClickX <= g_ngi->_aniMan2->pivotX()) {
-		for (idx = (int)_arcadeKeys.size() - 1; idx >= 0; idx--) {
-			if (_arcadeKeys[idx].x < g_ngi->_aniMan2->pivotX())
+	// the key nearest to the click, else the one nearest to the man
+	if (clickX <= manX) {
+		for (idx = size - 1; idx >= 0; idx--) {
+			if (_arcadeKeys[idx].x < clickX)
 				break;
 		}
 
-		if (idx < 0)
-			return;
+		if (idx < 0) {
+			for (idx = size - 1; idx >= 0; idx--) {
+				if (_arcadeKeys[idx].x < manX)
+					break;
+			}
+
+			if (idx < 0)
+				return;
+		}
 	} else {
-		for (idx = 0; idx < (int)_arcadeKeys.size(); idx++) {
-			if (_arcadeKeys[idx].x > g_ngi->_aniMan2->pivotX())
+		for (idx = 0; idx < size; idx++) {
+			if (_arcadeKeys[idx].x > clickX)
 				break;
 		}
 
-		if (idx >= (int)_arcadeKeys.size())
-			return;
+		if (idx >= size) {
+			for (idx = 0; idx < size; idx++) {
+				if (_arcadeKeys[idx].x > manX)
+					break;
+			}
+
+			if (idx >= size)
+				return;
+		}
 	}
 
 	cmd->_sceneClickX = _arcadeKeys[idx].x;
@@ -451,9 +412,8 @@ void NGIEngine::setArcadeOverlay(int picId) {
 	const Dims dims = _arcadeOverlay->getFullSize();
 	const Dims dims2 = _arcadeOverlayHelper->getFullSize();
 
-	// TODO: Only Y gets abs?
 	_arcadeOverlayMidX = (dims2.x - dims.x) / 2;
-	_arcadeOverlayMidY = abs(dims2.y - dims.y) / 2;
+	_arcadeOverlayMidY = (dims2.y - dims.y) / 2;
 }
 
 int NGIEngine::drawArcadeOverlay(int adjust) {

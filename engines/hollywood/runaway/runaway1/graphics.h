@@ -28,6 +28,7 @@
 #include "graphics/managed_surface.h"
 
 namespace Common {
+class RandomSource;
 class SeekableReadStream;
 }
 
@@ -100,8 +101,9 @@ public:
 		bool antialias = true;
 	};
 	bool load(Model model = kCabin);
-	bool loadTurtleDemo(bool interior);
-	bool loadTurtleDemoReach(byte facing, uint action);
+	bool loadTurtle(uint set, uint base);
+	bool loadTurtleReach(byte facing, uint action);
+	void buildTurtleActionFrames(uint action, uint trim, Common::RandomSource &random, Common::Array<byte> &frames) const;
 	bool usesTurtleDemoBanks() const { return _wideIndices; }
 	bool loadChapter(byte chapter, bool alternate);
 	bool setFrame(uint facing, uint frame, int headFrame = -1);
@@ -124,7 +126,7 @@ private:
 	bool _museum = false;
 	bool decodeBodyFrame(const Common::Array<byte> &bank, const byte *descriptor, uint end);
 	bool decodeFrame(const Common::Array<byte> &bank, const byte *descriptor, uint end, bool head);
-	bool loadTurtleDemoAction(byte facing, uint action, Common::Array<byte> &descriptors, Common::Array<byte> &bank);
+	bool loadTurtleAction(byte facing, uint action, Common::Array<byte> &descriptors, Common::Array<byte> &bank);
 	bool loadActionBank(uint chunk, uint frames, Common::Array<byte> &descriptors, Common::Array<byte> &bank);
 	bool setBankFrame(uint frame, const Common::Array<byte> &descriptors, const Common::Array<byte> &bank);
 	Common::Array<byte> _descriptors, _headDescriptors;
@@ -139,6 +141,7 @@ private:
 	mutable uint32 _paletteLight = 0xffffffff;
 	uint _headFrames = kHeadFrames, _headHeight = kHeadHeight;
 	bool _wideIndices = false;
+	uint _turtleSet = 0;
 	Common::Rect _bounds;
 	int _loadedModel = -1;
 	int _facing = -1;

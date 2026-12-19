@@ -131,6 +131,20 @@ namespace NGI {
 	0, version, line \
 }
 
+// The same with a second file and a game id
+#define NGI_GAME2_GID(id, file, md5, size, file2, md52, size2, lang, gid, version, line) { \
+	{ id, nullptr, AD_ENTRY2s(file, md5, size, file2, md52, size2), \
+	  lang, Common::kPlatformWindows, ADGF_UNSTABLE | ADGF_DROPPLATFORM, GUIO1(GUIO_NOMIDI) }, \
+	gid, version, line \
+}
+
+// The same with a game id, for the games that run (one file)
+#define NGI_GAME_GID(id, file, md5, size, lang, gid, version, line) { \
+	{ id, nullptr, AD_ENTRY1s(file, md5, size), \
+	  lang, Common::kPlatformWindows, ADGF_UNSTABLE | ADGF_DROPPLATFORM, GUIO1(GUIO_NOMIDI) }, \
+	gid, version, line \
+}
+
 static const NGIGameDescription gameDescriptions[] = {
 
 	// Twigger. No .gam file; both languages are on one CD
@@ -455,7 +469,7 @@ static const NGIGameDescription gameDescriptions[] = {
 					   "main.7.com.absolutist.fullpipepremium.obb", "e5570f4162cd1bbbe457eadc5875bcf2", 162825463),
 			Common::UNK_LANG,
 			Common::kPlatformAndroid,
-			ADGF_UNSTABLE,
+			ADGF_NO_FLAGS,
 			GUIO2(GUIO_NOMIDI, GAMEOPTION_WIDESCREEN)
 		},
 		GID_FULLPIPE, 201509, kLineMobile
@@ -470,7 +484,7 @@ static const NGIGameDescription gameDescriptions[] = {
 					   "main.8.com.absolutist.fullpipepremium.obb", "bcf5076bd5c3f8c1cf3fc0516104d3fd", 162853071),
 			Common::UNK_LANG,
 			Common::kPlatformAndroid,
-			ADGF_UNSTABLE,
+			ADGF_NO_FLAGS,
 			GUIO2(GUIO_NOMIDI, GAMEOPTION_WIDESCREEN)
 		},
 		GID_FULLPIPE, 201509, kLineMobile
@@ -500,7 +514,7 @@ static const NGIGameDescription gameDescriptions[] = {
 					   "main.20.com.absolutist.fullpipe.obb", "37dd44dca6cbfba5f6ae516befa43b3f", 164850531),
 			Common::UNK_LANG,
 			Common::kPlatformAndroid,
-			ADGF_UNSTABLE,
+			ADGF_NO_FLAGS,
 			GUIO2(GUIO_NOMIDI, GAMEOPTION_WIDESCREEN)
 		},
 		GID_FULLPIPE, 201611, kLineMobile
@@ -515,7 +529,7 @@ static const NGIGameDescription gameDescriptions[] = {
 					   "main.33.com.absolutist.fullpipe.obb", "2ea5eb439c3fd9459e1f785bfab28e08", 165264090),
 			Common::UNK_LANG,
 			Common::kPlatformAndroid,
-			ADGF_UNSTABLE,
+			ADGF_NO_FLAGS,
 			GUIO2(GUIO_NOMIDI, GAMEOPTION_WIDESCREEN)
 		},
 		GID_FULLPIPE, 201908, kLineMobile
@@ -530,7 +544,7 @@ static const NGIGameDescription gameDescriptions[] = {
 					   "main.42.com.absolutist.fullpipe.obb", "8f1e95baf11b1f1e446db47f40b87255", 165445688),
 			Common::UNK_LANG,
 			Common::kPlatformAndroid,
-			ADGF_UNSTABLE,
+			ADGF_NO_FLAGS,
 			GUIO2(GUIO_NOMIDI, GAMEOPTION_WIDESCREEN)
 		},
 		GID_FULLPIPE, 202104, kLineMobile
@@ -545,7 +559,7 @@ static const NGIGameDescription gameDescriptions[] = {
 					   "data/FullPipe.xml", "e1c1cf8b31128276bb8758e0044d46ee", 5321),
 			Common::UNK_LANG,
 			Common::kPlatformIOS,
-			ADGF_UNSTABLE,
+			ADGF_NO_FLAGS,
 			GUIO2(GUIO_NOMIDI, GAMEOPTION_WIDESCREEN)
 		},
 		GID_FULLPIPE, 201503, kLineMobile
@@ -557,22 +571,24 @@ static const NGIGameDescription gameDescriptions[] = {
 
 	// Братья Пилоты. Олимпиада
 	// 2004/08. Pipe Studio
-	NGI_GAME2("pilot7", "pilot7.gam", "b57cdb0f4aa94167af58b0cadedd558d", 28778,
+	NGI_GAME2_GID("pilot7", "pilot7.gam", "b57cdb0f4aa94167af58b0cadedd558d", 28778,
 			  "0302.nl", "179c8729b86db5cc96a4fb485106accf", 6511417,
-			  Common::RU_RUS, 200408, kLineClassic),
+			  Common::RU_RUS, GID_PILOT7, 200408, kLineClassic),
 
 	// Estonian
-	NGI_GAME2("pilot7", "pilot7.gam", "b57cdb0f4aa94167af58b0cadedd558d", 28778,
+	NGI_GAME2_GID("pilot7", "pilot7.gam", "b57cdb0f4aa94167af58b0cadedd558d", 28778,
 			  "0302.nl", "a59fb20eb7fc5c29f15ec34817b31bc3", 6521369,
-			  Common::ET_EST, 200408, kLineClassic),
+			  Common::ET_EST, GID_PILOT7, 200408, kLineClassic),
 
 	// 3 богатыря. Алеша Попович и Тугарин Змей
 	// 2005/02. Pipe Studio
-	NGI_GAME("popovich", "popovich.xml", "5332882d385ee6287f0071f3ec712616", 671344, Common::RU_RUS, 200502, kLineClassic),
+	NGI_GAME_GID("popovich", "popovich.xml", "5332882d385ee6287f0071f3ec712616", 671344,
+				 Common::RU_RUS, GID_POPOVICH, 200502, kLineClassic),
 
 	// Братья Пилоты. Загадка атлантической сельди
 	// 2006/01. Pipe Studio
-	NGI_GAME("lostpilots", "repocmn.xml", "b96bf30ab7b1ba8f532537afd81bc937", 152650, Common::RU_RUS, 200601, kLineClassic),
+	NGI_GAME_GID("lostpilots", "repocmn.xml", "b96bf30ab7b1ba8f532537afd81bc937", 152650,
+				 Common::RU_RUS, GID_LOSTPILOTS, 200601, kLineClassic),
 
 	// Братья Пилоты. Загадка атлантической сельди, demo (from a 2006 cover disc, its own build month is not known)
 	// 2006/01. Pipe Studio
@@ -769,6 +785,21 @@ public:
 
 	const DebugChannelDef *getDebugChannels() const override {
 		return debugFlagList;
+	}
+
+	DetectedGame toDetectedGame(const ADDetectedGame &adGame, ADDetectedGameExtraInfo *extraInfo) const override {
+		DetectedGame game = AdvancedMetaEngineDetection::toDetectedGame(adGame, extraInfo);
+
+		// The data of the mobile Full Pipe has the resources of three languages (data/res_en, res_de, res_ru):
+		// the Game Options list them and the choice goes to the language key (NGIEngine::getResourceLocale)
+		const NGI::NGIGameDescription *description = reinterpret_cast<const NGI::NGIGameDescription *>(adGame.desc);
+		if (description->gameId == NGI::GID_FULLPIPE && description->engineLine == NGI::kLineMobile) {
+			game.appendGUIOptions(Common::getGameGUIOptionsDescriptionLanguage(Common::EN_ANY));
+			game.appendGUIOptions(Common::getGameGUIOptionsDescriptionLanguage(Common::DE_DEU));
+			game.appendGUIOptions(Common::getGameGUIOptionsDescriptionLanguage(Common::RU_RUS));
+		}
+
+		return game;
 	}
 };
 

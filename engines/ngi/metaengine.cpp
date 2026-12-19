@@ -174,8 +174,11 @@ Common::KeymapArray NGIMetaEngine::initKeymaps(const char *target) const {
 	Common::Action *act;
 
 	// the Android build takes all keys itself (CDebugger reads words): map only the pointer
+	// pilot7, popovich and lostpilots read the keyboard themselves (ESC, space, F12, cheats)
+	const Common::String gameId = ConfMan.get("gameid", target);
+	const bool ownKeys = gameId == "pilot7" || gameId == "popovich" || gameId == "lostpilots";
 	const Platform platform = parsePlatform(ConfMan.get("platform", target));
-	const bool androidKeys = platform == kPlatformAndroid || platform == kPlatformIOS;
+	const bool androidKeys = ownKeys || platform == kPlatformAndroid || platform == kPlatformIOS;
 
 	act = new Action(kStandardActionLeftClick, _("Move / Interact"));
 	act->setLeftClickEvent();
@@ -258,6 +261,17 @@ Common::KeymapArray NGIMetaEngine::initKeymaps(const char *target) const {
 		act->addDefaultInputMapping("ESCAPE");
 		act->addDefaultInputMapping("JOY_RIGHT");
 		mapKeymap->addAction(act);
+	}
+
+	if (ownKeys) {
+		delete mapKeymap;
+		delete introKeymap;
+		delete creditsKeymap;
+		delete dialogKeymap;
+
+		KeymapArray ownKeymaps(1);
+		ownKeymaps[0] = engineKeymap;
+		return ownKeymaps;
 	}
 
 	KeymapArray keymaps(5);

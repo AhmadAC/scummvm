@@ -112,8 +112,7 @@ void drawSavePanel(Graphics::ManagedSurface &screen, const Graphics::ManagedSurf
 
 bool RunawayMenu::Settings::operator==(const Settings &other) const {
 	return music == other.music && subtitles == other.subtitles && antialias == other.antialias &&
-		fastScrolling == other.fastScrolling && pointerSound == other.pointerSound &&
-		volume == other.volume && brightness == other.brightness;
+		fastScrolling == other.fastScrolling && pointerSound == other.pointerSound && volume == other.volume;
 }
 
 RunawayMenu::~RunawayMenu() { close(); }
@@ -127,7 +126,7 @@ bool RunawayMenu::load(RunawayGameType game, bool multilingual, bool restoredCon
 	_audio.setMuseum(museum);
 	Graphics::ManagedSurface cursors;
 	Common::Array<byte> animation;
-	if (!_font.load(true, museum, _strings->language()) || !_captionFont.load(false, museum, _strings->language()))
+	if (!_font.load(true, museum, _strings.language()) || !_captionFont.load(false, museum, _strings.language()))
 		return false;
 	if (museum) {
 		if (!loadRunawaySurface(Common::Path("panopc2.fnd"), 1024, 600, _background) ||
@@ -168,7 +167,7 @@ bool RunawayMenu::load(RunawayGameType game, bool multilingual, bool restoredCon
 void RunawayMenu::open(const Graphics::ManagedSurface &screen, const Settings &settings, bool canSave, bool canLoad,
 		byte chapters, bool inventoryOpen) {
 	close();
-	_chapterCount = MIN<byte>(chapters, 6);
+	_chapterCount = chapters;
 	_selectedChapter = -1;
 	_optionsFrame = 0;
 	_inventoryFrame = 0;
@@ -190,7 +189,6 @@ void RunawayMenu::open(const Graphics::ManagedSurface &screen, const Settings &s
 }
 
 void RunawayMenu::setChapterCount(byte chapters) {
-	chapters = MIN<byte>(chapters, 6);
 	if (_chapterCount != chapters) {
 		_chapterCount = chapters;
 		_selectedChapter = _chapterCount ? chapterAt(_mouse) : -1;
@@ -262,9 +260,9 @@ Common::U32String RunawayMenu::caption() const {
 	if (!_notice.empty())
 		return _notice;
 	if (_dragging == kVolume)
-		return _strings->menuHelp("dragVolume");
+		return _strings.menuHelp("dragVolume");
 	if (_confirmation == kConfirmDelete)
-		return _strings->menuHelp("confirmDelete");
+		return _strings.menuHelp("confirmDelete");
 	Control control = controlAt(_mouse);
 	if (_confirmation == kConfirmExit)
 		control = kExit;
@@ -298,7 +296,7 @@ Common::U32String RunawayMenu::caption() const {
 	}
 	if (!help && _page == kSaves)
 		help = _browseMode == kBrowseLoad ? "chooseLoad" : _browseMode == kBrowseDelete ? "chooseDelete" : "save";
-	return help ? _strings->menuHelp(help) : Common::U32String();
+	return help ? _strings.menuHelp(help) : Common::U32String();
 }
 
 Common::U32String RunawayMenu::confirmation() const {
@@ -347,13 +345,13 @@ void RunawayMenu::drawSaveArrow(Graphics::ManagedSurface &screen, bool previous)
 
 Common::Language RunawayMenu::nextLanguage(bool forward) const {
 	const int count = ARRAYSIZE(kRunawayIOSLanguages);
-	const int index = runawayIOSLanguageIndex(_strings->language());
+	const int index = runawayIOSLanguageIndex(_strings.language());
 	return kRunawayIOSLanguages[(index + (forward ? 1 : count - 1)) % count].language;
 }
 
 void RunawayMenu::refreshLanguage() {
-	_font.setLanguage(_strings->language());
-	_captionFont.setLanguage(_strings->language());
+	_font.setLanguage(_strings.language());
+	_captionFont.setLanguage(_strings.language());
 	_notice.clear();
 }
 
@@ -367,6 +365,8 @@ RunawayMenu::Control RunawayMenu::controlAt(Common::Point mouse) const {
 	}
 	if (returnRect().contains(mouse))
 		return kPlay;
+	if (_page == kChapters)
+		return kNoControl;
 	if (_page == kName)
 		return labelRect(RunawayStrings::kSave, 690, 518).contains(mouse) ? kAcceptName : kNoControl;
 	if (_canSave && inventoryRect().contains(mouse))
@@ -536,9 +536,8 @@ RunawayMenu::Command RunawayMenu::click(bool right) {
 	if (_dragging != kNoControl)
 		return kNone;
 	if (_page == kChapters) {
-		if (returnRect().contains(_mouse)) {
+		if (controlAt(_mouse) == kPlay)
 			return cancel();
-		}
 		_selectedChapter = chapterAt(_mouse);
 		return _selectedChapter >= 0 ? kStartChapter : kNone;
 	}
@@ -623,6 +622,7 @@ RunawayMenu::Command RunawayMenu::cancel() {
 	}
 	if (_chapterCount) {
 		_page = kChapters;
+		_selectedChapter = chapterAt(_mouse);
 		return kNone;
 	}
 	return kResume;
@@ -933,7 +933,7 @@ void RunawayMenu::draw(Graphics::ManagedSurface &screen) {
 		drawToggle(screen, RunawayStrings::kScrolling, 245, _settings.fastScrolling, kScrollFast, kScrollSlow);
 		if (!_museum) {
 			if (_multilingual) {
-				const RunawayIOSLanguage &language = kRunawayIOSLanguages[runawayIOSLanguageIndex(_strings->language())];
+				const RunawayIOSLanguage &language = kRunawayIOSLanguages[runawayIOSLanguageIndex(_strings.language())];
 				const bool enabled = _confirmation == kNoConfirmation && _dragging == kNoControl;
 				_font.drawMenuString(screen.surfacePtr(), Common::U32String(language.label), 415, 287, 300, enabled ? kNormal : kDisabled);
 				const Common::Rect back = languageArrow(false), forward = languageArrow(true);
