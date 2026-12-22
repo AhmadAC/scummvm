@@ -176,6 +176,8 @@ class Statics : public GameObject, public Phase {
 
 	Common::Point getSomeXY() const;
 	Common::Point getCenter() const;
+	/** Statics_getMirrorBaseId (4363C0, 200601): the id without the mirror bit, 0 for a plain one */
+	int16 getMirrorBaseId() const;
 };
 
 class AniObject;
@@ -320,8 +322,9 @@ public:
 	Texture *getTexture() const;
 
 	void draw(bool flipFlag, int angle);
-	/** Movement_draw (433C20, 200502): scale is the factor of AniObject +152, mode of +160 */
-	void draw(bool flipFlag, int angle, double scale, int mode);
+	/** Movement_draw (433C20, 200502): scale is the factor of AniObject +152, mode of +160;
+	 * virtual slot 12 of the movement (vladimir: CMovement draws its textures) */
+	virtual void draw(bool flipFlag, int angle, double scale, int mode);
 };
 
 class AniObject : public VisibleObject {
@@ -333,7 +336,8 @@ class AniObject : public VisibleObject {
 	int _shadowsOn;
 	int16 _encodedRotation;
 	int16 _field_32;
-	int _field_34;
+	/** 1: the end of a movement releases the queue that waited for it */
+	int _queueReleaseMode;
 	int _initialCounter;
 	void (*_callback1)(int, Common::Point *point, int, int);
 	void (*_callback2)(int *);

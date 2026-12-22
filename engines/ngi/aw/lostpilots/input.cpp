@@ -39,7 +39,7 @@ int CPassage::serialize(GameVar *node, int save, int flag) {
 	CSerializable::serialize(node, save, flag);
 
 	if (save) {
-		warning("STUB/untested: CPassage::serialize save, not part of a scene tree");
+		warning("CPassage::serialize: the save direction is the project writer, not part of the game");
 
 		return 0;
 	}
@@ -65,7 +65,7 @@ int CKeyToMessage::serialize(GameVar *node, int save, int flag) {
 	CSerializable::serialize(node, save, flag);
 
 	if (save) {
-		warning("STUB/untested: CKeyToMessage::serialize save, not part of a scene tree");
+		warning("CKeyToMessage::serialize: the save direction is the project writer, not part of the game");
 
 		return 0;
 	}
@@ -144,6 +144,51 @@ void CInputController::onKey(int msg, int key, int a4) {
 
 	cmd->_excFlags |= 2;
 	cmd->sendMessage();
+
+	// 200605 (465F40, 4660D0): the keys that are held are kept
+	if (index >= 0 && g_ngi->_gameVersion >= 200605) {
+		if (msg == 256)
+			addPressed(index);
+		else
+			removePressed(index);
+	}
+}
+
+// CInputController_addPressed (465F40)
+void CInputController::addPressed(int index) {
+	for (uint i = 0; i < _pressed.size(); i++) {
+		if (_pressed[i] == index)
+			return;
+	}
+
+	_pressed.push_back(index);
+}
+
+// CInputController_removePressed (4660D0)
+void CInputController::removePressed(int index) {
+	for (uint i = 0; i < _pressed.size(); i++) {
+		if (_pressed[i] == index) {
+			_pressed.remove_at(i);
+
+			return;
+		}
+	}
+}
+
+// CInputController_isPressed (466120): the key code of a held key, or its message id
+bool CInputController::isPressed(int value, int byMessage) const {
+	for (uint i = 0; i < _pressed.size(); i++) {
+		// guard: the original reads the key of the index without a test
+		if (_pressed[i] < 0 || _pressed[i] >= (int)_keys.size())
+			continue;
+
+		const CKeyToMessage *key = _keys[_pressed[i]];
+
+		if (byMessage ? key->_idMessage == value : key->_key == value)
+			return true;
+	}
+
+	return false;
 }
 
 // CInputController_clear (45CF50)

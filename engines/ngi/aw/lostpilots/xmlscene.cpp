@@ -230,7 +230,7 @@ AniObject *aniFromXml(GameVar *node, int sceneId) {
 } // End of anonymous namespace
 
 // MessageQueue_ctorFromXml (4189E0): a command with sObject is a CObjstateCommand
-static MessageQueue *queueFromXml(GameVar *node) {
+MessageQueue *queueFromXml(GameVar *node) {
 	MessageQueue *queue = new MessageQueue();
 
 	queue->_title = varText(node, "title");
@@ -558,7 +558,7 @@ Texture *findTextureById(int id) {
 	return nullptr;
 }
 
-// loadRepositoryFile (48BB00): the file of the current repository, else of a loaded one
+// loadRepositoryFile (48BB00, vladimir 4A2340): the current repository, else a loaded one
 byte *loadRepositoryFile(const char *name, int *size) {
 	CProject *project = getProject();
 	byte *data = nullptr;
@@ -568,6 +568,18 @@ byte *loadRepositoryFile(const char *name, int *size) {
 
 		if (data)
 			return data;
+	}
+
+	// vladimir (4A2340): the repository of the current scene comes before the loaded ones
+	if (g_ngi->_gameVersion >= 200605) {
+		CRepository *sceneRepo = Project_getCurrentSceneRepo(project);
+
+		if (sceneRepo) {
+			data = sceneRepo->loadFile(name, size);
+
+			if (data)
+				return data;
+		}
 	}
 
 	for (uint i = 0; i < project->_repos.size(); i++) {

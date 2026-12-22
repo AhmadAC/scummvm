@@ -86,7 +86,7 @@ GameLoader::GameLoader() {
 	}
 
 	_heroId = 0;
-	_field_F8 = 0;
+	_heroSceneId = 0;
 	_sceneSwitcher = nullptr;
 	_preloadCallback = nullptr;
 	_savegameCallback = nullptr;
@@ -111,7 +111,7 @@ bool GameLoader::load(MfcArchive &file) {
 	debugC(1, kDebugLoading, "GameLoader::load()");
 
 	_gameName = file.readPascalString();
-	debugC(1, kDebugLoading, "_gameName: %s", _gameName.c_str());
+	debugC(1, kDebugLoading, "_gameName: %s", transCyrillic(_gameName));
 
 	_gameProject.reset(new GameProject());
 
@@ -125,7 +125,7 @@ bool GameLoader::load(MfcArchive &file) {
 	}
 
 	_gameName = file.readPascalString();
-	debugC(1, kDebugLoading, "_gameName: %s", _gameName.c_str());
+	debugC(1, kDebugLoading, "_gameName: %s", transCyrillic(_gameName));
 
 	_inventory.load(file);
 
@@ -141,7 +141,7 @@ bool GameLoader::load(MfcArchive &file) {
 
 		snprintf(tmp, 11, "%04d.sc2", it->_sceneId);
 
-		debugC(1, kDebugLoading, "sc: %s", tmp);
+		debugC(1, kDebugLoading, "sc: %s", transCyrillic(tmp));
 
 		_sc2array[i].loadFile(tmp);
 	}
@@ -149,9 +149,9 @@ bool GameLoader::load(MfcArchive &file) {
 	_preloadItems.load(file);
 
 	_heroId = file.readUint16LE();
-	_field_F8 = file.readUint16LE();
+	_heroSceneId = file.readUint16LE();
 
-	debugC(1, kDebugLoading, "_heroId: %d\n_field_F8: %d", _heroId, _field_F8);
+	debugC(1, kDebugLoading, "_heroId: %d\n_heroSceneId: %d", _heroId, _heroSceneId);
 
 	_gameVar = file.readClass<GameVar>();
 
@@ -184,7 +184,7 @@ bool GameLoader::loadScene(int sceneId) {
 	return false;
 }
 
-bool GameLoader::setScene(int sceneId, int entranceId) {
+bool GameLoader::setScene(int sceneId, int entranceId, bool fromSave) {
 	const bool xmlEntrances = g_ngi->usesXMLProject();
 	Scene *scene;
 	const Common::Array<Entrance> *entrances;
@@ -584,7 +584,8 @@ PicAniInfoList GameLoader::savePicAniInfos(Scene *sc, int flag1, int flag2) {
 	for (uint i = g_ngi->_gameVersion < 200408 ? 1 : 0; i < sc->_pictureObjects.size(); i++) {
 		PictureObject *obj = sc->_pictureObjects[i];
 
-		if (obj && ((obj->_flags & flag1) == flag1) && ((obj->_objectFlags & flag2) == flag2)) {
+		// GameLoader_savePicAniInfos (4410D0, 200601): every picture is saved, the masks are for the anis
+		if (obj && (g_ngi->usesEngine2006() || (((obj->_flags & flag1) == flag1) && ((obj->_objectFlags & flag2) == flag2)))) {
 			res.push_back(PicAniInfo());
 			obj->getPicAniInfo(res.back());
 		}

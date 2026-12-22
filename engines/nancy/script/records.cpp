@@ -265,10 +265,11 @@ Common::Rect RecordGraphic::getDrawArea() {
 	return Common::Rect(viewport->screenPosition.width(), viewport->screenPosition.height());
 }
 
-void RecordGraphic::setScriptZ(double z, const SceneContext &context, uint32 recordOrder) {
+void RecordGraphic::setScriptZ(double z, const SceneContext &context, uint32 recordOrder, uint8 partOrder) {
 	const uint32 tieOrder = g_nancy->getGameType() < kGameTypeNancy26 ? recordOrder : 0;
-	if (tieOrder != getTieOrder()) {
+	if (tieOrder != getTieOrder() || partOrder != getPartOrder()) {
 		setTieOrder(tieOrder);
+		setPartOrder(partOrder);
 		g_nancy->_graphics->reorderObject(this);
 	}
 
@@ -304,6 +305,68 @@ Common::Rect getTransformedDest(const ScriptRect &dest, const ScriptMatrix &tran
 }
 
 static const uint32 kNoModColor = 0xFFFFFFFF;
+
+// Turns a part of an image into 32-bit ARGB texels. Pixels in the color that
+// stands for see-through become see-through black, as in the textures the
+// original makes from such images.
+static void makeTexels(const Graphics::ManagedSurface &image, const Common::Rect &region, bool hasAlpha, uint32 transColor, Common::Array<uint32> &texels) {
+	const uint32 colorMask = ~(uint32)(image.format.aMax() << image.format.aShift);
+
+	texels.resize(region.width() * region.height());
+	uint32 *texel = texels.data();
+	for (int y = region.top; y < region.bottom; ++y) {
+		for (int x = region.left; x < region.right; ++x, ++texel) {
+			const uint32 pixel = image.getPixel(x, y);
+			if (!hasAlpha && (pixel & colorMask) == transColor) {
+				*texel = 0;
+				continue;
+			}
+
+			byte a, r, g, b;
+			image.format.colorToARGB(pixel, a, r, g, b);
+			if (!hasAlpha) {
+				a = 0xFF;
+			}
+
+			*texel = ((uint32)a << 24) | ((uint32)r << 16) | ((uint32)g << 8) | b;
+		}
+	}
+}
+
+// Mixes the four texels nearest to a position where texel centers are at .5,
+// like a Direct3D sampler with linear filtering. The position is never left
+// of or above the first texel center by more than half a texel.
+static uint32 sampleBilinear(const uint32 *texels, int width, int height, double x, double y) {
+	// In 1/256 of a texel, and one texel further, so that the values stay positive
+	const int fixedX = (int)((x + 0.5) * 256.0);
+	const int fixedY = (int)((y + 0.5) * 256.0);
+	const int x0 = (fixedX >> 8) - 1;
+	const int y0 = (fixedY >> 8) - 1;
+	const uint32 fx = fixedX & 0xFF;
+	const uint32 fy = fixedY & 0xFF;
+
+	const int left = CLIP<int>(x0, 0, width - 1);
+	const int right = CLIP<int>(x0 + 1, 0, width - 1);
+	const uint32 *top = texels + CLIP<int>(y0, 0, height - 1) * width;
+	const uint32 *bottom = texels + CLIP<int>(y0 + 1, 0, height - 1) * width;
+
+	// The weights add up to 65536
+	const uint32 weightTopLeft = (256 - fx) * (256 - fy);
+	const uint32 weightTopRight = fx * (256 - fy);
+	const uint32 weightBottomLeft = (256 - fx) * fy;
+	const uint32 weightBottomRight = fx * fy;
+
+	uint32 result = 0;
+	for (int shift = 0; shift < 32; shift += 8) {
+		const uint32 sum = ((top[left] >> shift) & 0xFF) * weightTopLeft +
+			((top[right] >> shift) & 0xFF) * weightTopRight +
+			((bottom[left] >> shift) & 0xFF) * weightBottomLeft +
+			((bottom[right] >> shift) & 0xFF) * weightBottomRight;
+		result |= ((sum + 32768) >> 16) << shift;
+	}
+
+	return result;
+}
 
 // Shows a part of an image where the transform of its record puts it. A transform
 // that turns or resizes the picture has it drawn anew, into the area its corners
@@ -401,9 +464,52 @@ void placePicture(RecordGraphic &graphic, Graphics::ManagedSurface &image, const
 
 	// A picture in the format drawn into, which keeps its colors, gets copied
 	// as it is
-	const bool isCopied = image.format == out.format && modColor == kNoModColor;
 	const uint32 colorMask = ~(uint32)(image.format.aMax() << image.format.aShift);
 	const uint32 transColor = g_nancy->_graphics->getTransColor() & colorMask;
+
+	// The games set linear filtering after beginning their D3DX sprite, so a
+	// picture that is resized or turned is smoothed. The cards of the Raid game
+	// in Nancy24 are unreadable without it.
+	const bool isFiltered = !isMovedOnly;
+	const bool isCopied = image.format == out.format && modColor == kNoModColor && !isFiltered;
+
+	// Filtering mixes in the pixels around the part shown, like a texture of the
+	// whole image would
+	Common::Rect texelArea(source.left - 1, source.top - 1, source.right + 1, source.bottom + 1);
+	texelArea.clip(Common::Rect(image.w, image.h));
+
+	// Only the part of the picture the area drawn shows needs its texels, with
+	// the ones around it that filtering mixes in. The 16 tiles of Nancy25's map
+	// are 1000x1000, and the viewport shows a small part of them as it zooms.
+	if (canDraw && isFiltered) {
+		double minX = rowStartX;
+		double maxX = rowStartX;
+		double minY = rowStartY;
+		double maxY = rowStartY;
+		for (int corner = 1; corner < 4; ++corner) {
+			const double across = (corner & 1) ? out.w : 0.0;
+			const double down = (corner & 2) ? out.h : 0.0;
+			const double x = rowStartX + across * stepXAcross + down * stepXDown;
+			const double y = rowStartY + across * stepYAcross + down * stepYDown;
+			minX = MIN(minX, x);
+			maxX = MAX(maxX, x);
+			minY = MIN(minY, y);
+			maxY = MAX(maxY, y);
+		}
+
+		texelArea.clip(Common::Rect(
+			source.left + CLIP<int>((int)floor(minX) - 2, -kLimit, kLimit),
+			source.top + CLIP<int>((int)floor(minY) - 2, -kLimit, kLimit),
+			source.left + CLIP<int>((int)ceil(maxX) + 2, -kLimit, kLimit),
+			source.top + CLIP<int>((int)ceil(maxY) + 2, -kLimit, kLimit)));
+	}
+
+	const double texelOffsetX = source.left - texelArea.left;
+	const double texelOffsetY = source.top - texelArea.top;
+	Common::Array<uint32> texels;
+	if (canDraw && isFiltered) {
+		makeTexels(image, texelArea, hasAlpha, transColor, texels);
+	}
 
 	// A picture that is only moved gets copied with its tint by a faster way,
 	// when its pixel format allows: the intro of Resorting to Danger fades many
@@ -447,6 +553,16 @@ void placePicture(RecordGraphic &graphic, Graphics::ManagedSurface &image, const
 			}
 
 			if (sourceX < 0 || sourceX >= source.width() || sourceY < 0 || sourceY >= source.height()) {
+				continue;
+			}
+
+			if (isFiltered) {
+				const uint32 texel = sampleBilinear(texels.data(), texelArea.width(), texelArea.height(), texelOffsetX + pictureX, texelOffsetY + pictureY);
+				const uint alpha = texel >> 24;
+				if (alpha != 0) {
+					outRow[x] = out.format.ARGBToColor(alpha * modA / 255, ((texel >> 16) & 0xFF) * modR / 255, ((texel >> 8) & 0xFF) * modG / 255, (texel & 0xFF) * modB / 255);
+				}
+
 				continue;
 			}
 
@@ -906,7 +1022,9 @@ void NavLogicRecord::readCursor(int valueIndex) {
 void NavLogicRecord::readRef(int valueIndex) {
 	lua_State *L = getLua();
 
-	_ref = lua_isnil(L, valueIndex) ? nullptr : getContext().loadRef(luaL_checkstring(L, valueIndex));
+	// Recycled hotspots set an empty name to drop their Ref
+	const char *name = lua_isnil(L, valueIndex) ? "" : luaL_checkstring(L, valueIndex);
+	_ref = *name ? getContext().loadRef(name) : nullptr;
 }
 
 void NavLogicRecord::readTable(int tableIndex) {
@@ -1350,9 +1468,15 @@ void OverrideRecord::updateGraphics() {
 		memcpy(shown.getPixels(), _renderSurface.getPixels(), shown.pitch * shown.h);
 		_canvas->addChangedArea(changed);
 		_canvas->setNeedsRedraw(true);
+
+		const GraphicsManager::AlphaCoverage coverage = GraphicsManager::getAlphaCoverage(shown);
+		_isCanvasClear = coverage == GraphicsManager::kCoversNothing;
+		_canvas->setOpaque(coverage == GraphicsManager::kCoversAll);
 	}
 
-	_canvas->setVisible(true, false);
+	// The faders of Nancy24 stay up when they are done, the ones that fade in
+	// with nothing to see
+	_canvas->setVisible(!_isCanvasClear, false);
 }
 
 // this:Done()
@@ -3386,6 +3510,10 @@ void MovieRecord::applyPosition() {
 			surface.clear(0);
 			_player.drawFrame(surface, source, Common::Point(0, 0));
 			_isFrameDrawn = true;
+
+			// The cinematics of Nancy24 come with alpha, and cover what is behind
+			// them: blending them over it every frame made them choppy
+			_graphic.setOpaque(GraphicsManager::getAlphaCoverage(surface) == GraphicsManager::kCoversAll);
 		}
 
 		_graphic.setTransparent(false);
@@ -3409,6 +3537,7 @@ void MovieRecord::applyPosition() {
 	Common::Rect clipped = source;
 	clipped.clip(Common::Rect(_frame.w, _frame.h));
 	placePicture(_graphic, _frame, clipped, _dest, transform, modColor);
+	_graphic.setOpaque(false);
 }
 
 void MovieRecord::runOnce() {

@@ -112,7 +112,7 @@ AniObject::AniObject() {
 void AniObject::initAni() {
 	_shadowsOn = 1;
 	_encodedRotation = 0;
-	_field_34 = 1;
+	_queueReleaseMode = 1;
 	_initialCounter = 0;
 	_messageQueueId = 0;
 	_animExFlag = 0;
@@ -177,7 +177,7 @@ void AniObject::init(const XmlNode &node) {
 			movement->_prevStatic = getStatic(movement->_prevStaticId);
 			movement->_nextStatic = getStatic(movement->_nextStaticId);
 			if (!movement->_prevStatic || !movement->_nextStatic)
-				error("Missing statics for movement '%s' of %s", movement->_title.c_str(), _title.c_str());
+				error("Missing statics for movement '%s' of %s", transCyrillic(movement->_title), transCyrillic(_title));
 			// the Windows layout: the end statics closes the phases and its step the offsets
 			if (g_ngi->_gameVersion < 201501) {
 				movement->_phases.push_back(movement->_nextStatic);
@@ -189,7 +189,7 @@ void AniObject::init(const XmlNode &node) {
 		}
 	}
 	if (_staticsList.empty())
-		error("Missing initial statics for animation %s", _title.c_str());
+		error("Missing initial statics for animation %s", transCyrillic(_title));
 	// +160 = 0: no movement runs
 	const bool mirror = (_flags & 8) != 0;
 	if (node.checkAttr("static"))
@@ -201,7 +201,7 @@ void AniObject::init(const XmlNode &node) {
 	else
 		_lastMovementId = static_cast<uint16>(_movements[0]->_id);
 	if (!currStatics())
-		error("Missing initial statics for animation %s", _title.c_str());
+		error("Missing initial statics for animation %s", transCyrillic(_title));
 }
 
 // CAniObject::SetXmlData (F2CC8), COldAniObject::SetXmlData (161DD0)
@@ -288,7 +288,7 @@ AniObject::AniObject(AniObject *src) : VisibleObject(src) {
 	_scaleMode = src->_scaleMode;
 	_shadowsOn = src->_shadowsOn;
 	_encodedRotation = src->_encodedRotation;
-	_field_34 = 1;
+	_queueReleaseMode = 1;
 	_initialCounter = 0;
 
 	_field_32 = 0;
@@ -358,7 +358,7 @@ bool AniObject::load(MfcArchive &file) {
 
 		// guard: the exe shows "Can't open file" and goes on
 		if (!f) {
-			warning("AniObject::load: can't open file %s", movname.toString().c_str());
+			warning("AniObject::load: can't open file %s", transCyrillic(movname.toString()));
 			continue;
 		}
 
@@ -462,6 +462,14 @@ void AniObject::setTopLeftF(float x, float y) {
 		storeTopLeft(x, y);
 	else
 		VisibleObject::setTopLeftF(x, y);
+}
+
+// Statics_getMirrorBaseId (4363C0)
+int16 Statics::getMirrorBaseId() const {
+	if (!(_id & 0x4000))
+		return 0;
+
+	return static_cast<int16>(static_cast<uint16>(_id) & ~0x4000);
 }
 
 void AniObject::setPos(int x, int y) {
@@ -1080,6 +1088,10 @@ void AniObject::render(Common::Point scroll) {
 
 	debugC(6, kDebugDrawing, "AniObject::render() (%s) [%d] [%g, %g]", transCyrillic(_title), _id, _x, _y);
 
+	// AniObject_render (435010) of dobrynya: the animations of the perspective grid
+	if (g_ngi->_game->renderAniObject(this))
+		return;
+
 	if (_shadowsOn && g_ngi->_currentScene && g_ngi->_currentScene->_shadows
 		&& (getFullSize().x != 1.0f || getFullSize().y != 1.0f)) {
 
@@ -1398,9 +1410,12 @@ bool AniObject::updateAnimation(int counterdiff) {
 			if (!currMovement())
 				return true;
 
-			const Common::Point point = _stepArray.getCurrPoint();
-			setPos(point.x + _x, point.y + _y);
-			_stepArray.gotoNextPoint();
+			// AniObject_update (434CD0, 200601): the step is taken once the frame has caught up with it
+			if (!g_ngi->usesEngine2006() || _stepArray.getCurrPointIndex() <= currMovement()->_curFrame) {
+				const Common::Point point = _stepArray.getCurrPoint();
+				setPos(point.x + _x, point.y + _y);
+				_stepArray.gotoNextPoint();
+			}
 			if (_targetFrame == currMovement()->_curFrame)
 				adjustSomeXY();
 		} else if (_flags & 0x20) {
@@ -1572,7 +1587,7 @@ L12:
 	} else {
 		if (_messageQueueId == oldmqid) {
 			_messageQueueId = 0;
-			if (_field_34 == 1)
+			if (_queueReleaseMode == 1)
 				updateGlobalMessageQueue(mqid, _id);
 		}
 	}
@@ -1718,7 +1733,7 @@ void AniObject::adjustSomeXY() {
 		if (g_ngi->usesEngine2004()) {
 			_messageQueueId = 0;
 
-			if (_field_34 == 1)
+			if (_queueReleaseMode == 1)
 				updateGlobalMessageQueue(queueId, _id);
 		}
 	}
@@ -3884,7 +3899,7 @@ Phase::Phase(Phase *src, bool reverse) {
 		_dataSize = src->_dataSize;
 
 		if (g_ngi->_currArchive) {
-			_mfield_14 = 0;
+			_fromFile = 0;
 			_libHandle = g_ngi->_currArchive;
 		}
 
@@ -3893,7 +3908,7 @@ Phase::Phase(Phase *src, bool reverse) {
 		_someX = src->_someX;
 		_someY = src->_someY;
 	} else {
-		_mfield_14 = src->_mfield_14;
+		_fromFile = src->_fromFile;
 		_mfield_8 = src->_mfield_8;
 		_mflags = src->_mflags;
 

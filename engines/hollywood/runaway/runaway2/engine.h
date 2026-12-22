@@ -24,6 +24,7 @@
 
 #include "common/queue.h"
 #include "common/random.h"
+#include "hollywood/runaway/graphics.h"
 #include "hollywood/runaway/menu.h"
 #include "hollywood/runaway/ui.h"
 #include "hollywood/runaway/runaway2/menu.h"
@@ -33,7 +34,6 @@
 #include "hollywood/runaway/runaway1/graphics.h"
 #include "hollywood/runaway/runaway1/navigation.h"
 #include "hollywood/runaway/runaway2/audio.h"
-#include "hollywood/runaway/runaway2/graphics.h"
 #include "hollywood/runaway/runaway2/scenes/scene.h"
 
 namespace Video {
@@ -48,7 +48,6 @@ public:
 	RunawayEngine(OSystem *system, Common::Language language, bool demo);
 	Common::Error run() override;
 	bool copySaveThumbnail(Graphics::Surface &thumbnail) override;
-	void initializePath(const Common::FSNode &path) override;
 	bool hasFeature(EngineFeature feature) const override;
 	void getHotspotPositions(Common::Array<Graphics::HotspotInfo> &hotspots) override;
 	Graphics::HotspotRenderer *createHotspotRenderer() override;
@@ -75,6 +74,7 @@ public:
 	bool isHoundHumming() const { return !_npcTalking && _audio.humming(); }
 	void requestGrog();
 	void makeChalk();
+	void writeOnChalkboard(uint line, bool first = false);
 	byte breakers() const;
 	struct GraveActions {
 		bool lever = false;
@@ -150,6 +150,7 @@ private:
 	void drawChapterTwo();
 	void advanceChapterTwo();
 	bool turnToSpeakInChapterTwo();
+	bool readyForChapterTwoAnimation() const;
 	void finishChapterTwoAnimation();
 	void chapterTwoCues(uint first, uint last);
 	void beginChapterTwoDialogue(uint page);
@@ -165,13 +166,17 @@ private:
 	void enterColonel();
 	void drawColonel();
 	bool playChapterTwoMovie(uint number);
+	void initBeach();
 	void enterBeach(uint entry);
+	void advanceBeach();
 	void drawBeach();
 	void enterBeachBar(uint entry);
 	void advanceLokelani();
 	void advanceAolani();
 	void drawBeachBar();
 	void enterMonkShack();
+	void advanceMonk();
+	void finishMonkAnimation();
 	void drawMonkShack();
 	void enterSurferCove(uint entry);
 	void drawSurferCove();
@@ -200,6 +205,7 @@ private:
 	void enterGraves(uint entry);
 	void drawGraves();
 	void enterKoala();
+	void koalaResponse(uint sound, uint row, uint line, bool first);
 	void advanceKoala();
 	void drawKoala();
 	void talkToKoala(const Topic &topic);
@@ -213,7 +219,7 @@ private:
 	void combineChapterTwo(Item first, Item second);
 	byte chapterTwoHotspot(byte id) const;
 	const char *chapterTwoItem(byte id) const;
-	const char *chapterTwoCaption(byte id) const;
+	const char *chapterTwoCaption(byte id, bool use) const;
 	void drawIslandMap();
 	bool chapterThree() const { return _room && _room->id >= kColiseum && _room->id <= kEscape; }
 	void enterChapterThree(uint entry);

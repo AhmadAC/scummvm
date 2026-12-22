@@ -40,18 +40,34 @@ class BigPicture;
 class BitmapFont;
 class MessageQueue;
 
+/** dobrynya: one item that a recipe makes (wIdItemRes, nResItemCount) */
+struct InventoryResult {
+	int16 itemId;
+	byte count;
+};
+
+/** dobrynya: the item combined with this one (wIdItem), what it makes and the flags (UnionFlags:
+ * 1 uses up the selected item, 2 the clicked one, 4 the recipe is off) */
+struct InventoryRecipe {
+	int16 itemId;
+	Common::Array<InventoryResult> results;
+	int flags;
+};
+
 struct InventoryPoolItem {
 	int16 id;
 	int16 pictureObjectNormal;
 	int16 pictureObjectId1;
 	int16 pictureObjectHover;
 	int16 pictureObjectSelected;
-	int16 field_A;
-	int field_C;
+	int16 max;
+	int state;
 	int obj;
 	int flags;
 	/** popovich +24: the fourth picture, drawn at the cursor while hovered (0 without one) */
 	int16 pictureObjectExtra = 0;
+	/** dobrynya +28: the recipes of the item */
+	Common::Array<InventoryRecipe> recipes;
 };
 
 typedef Common::Array<InventoryPoolItem> InventoryPoolItems;
@@ -76,6 +92,8 @@ class InventoryData : public CObject {
 
 	int getInventoryPoolItemIndexById(int itemId);
 	uint getItemsPoolCount() { return _itemsPool.size(); }
+	/** dobrynya: the pool record with the recipes (493C4C +12, 32 byte records) */
+	InventoryPoolItem &getPoolItem(uint index) { return _itemsPool[index]; }
 	bool setItemFlags(int itemId, int flags);
 };
 
@@ -133,7 +151,7 @@ class Inventory2 : public InventoryData {
 
 	int getInventoryItemIndexById(int itemId);
 	int getInventoryPoolItemIdAtIndex(int itemId);
-	int getInventoryPoolItemFieldCById(int itemId);
+	int getInventoryPoolItemStateById(int itemId);
 	int getCountItemsWithId(int itemId);
 	int getItemFlags(int itemId);
 
@@ -155,7 +173,7 @@ class Inventory2 : public InventoryData {
 	int putOnCursor(int itemId);
 	bool unselectItem(bool flag);
 
-	void render();
+	void render(bool immediate = false);
 
 	void removeAllItems();
 
@@ -171,7 +189,9 @@ class Inventory2 : public InventoryData {
 	int onMouseMove(const Common::Point &point);
 	/** Inventory_recalcItemPos (441A90) and Inventory_render (441E90) */
 	void recalcItemPos2005();
-	void render2005();
+	void render2005(bool immediate = false);
+	/** Inventory_onMouseLKeyDown (446970, 200601): the icon under the click, the recipes */
+	bool onMouseLKeyDown2006(Command *cmd);
 };
 
 /** CInventoryItem: an item of the inventory bar (egg, coin, ...); pictures are in scene SC_INV */

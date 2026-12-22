@@ -181,7 +181,7 @@ enum Flag {
 	kMetLokelani, kAolaniDialogue, kAskedSurfers, kAskedAboutKai, kLostAolani, kRetrievedAolani,
 	kAskedAboutMonk, kAskedAboutCharlie, kAskedAboutBrian, kAskedAboutMikhail,
 	kHeardMakeup, kAskedAboutFilms, kAskedAboutSoftware,
-	kTookChalkboard, kSawAshtray, kSawMonk, kMetMonk, kShowedChalkboard, kOutOfChalk, kGaveChalk,
+	kTookChalkboard, kSawAshtray, kSawMonk, kMetMonk, kMonkChalkboard, kOutOfChalk, kGaveChalk,
 	kIdentifiedMonk, kSawCable, kTriedCable, kTookCable, kVisitedSurfers, kMetKnife, kMetKai,
 	kAskedKai, kAskedKnife, kAskedMotorboat, kAskedHut, kSawMotorboat, kSawPlasticBottle,
 	kSawRope, kTookRope, kTookTalc, kDugTurtle, kSawSandTurtle, kHeardAboutLeg, kAskedAboutGrandpa, kTriedHammock,
@@ -207,7 +207,8 @@ enum Flag {
 };
 
 enum BeachEvent {
-	kTriedVisitorCenter = 1, kTriedKahuna = 2, kLookedAtKahuna = 4, kLookedAtVisitorCenter = 8, kAskedAboutAlarms = 16
+	kTriedVisitorCenter = 1, kTriedKahuna = 2, kLookedAtKahuna = 4, kLookedAtVisitorCenter = 8,
+	kAskedAboutAlarms = 16, kTriedHydroplane = 32
 };
 
 enum Breaker {

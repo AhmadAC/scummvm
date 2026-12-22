@@ -98,11 +98,16 @@ void RunawayEngine::makeChalk() {
 }
 
 void RunawayEngine::combineChapterTwo(Item first, Item second) {
+	// Only the metal detector's reply depends on which item was selected first.
+	if (first == kMetalDetector) {
+		sayGlobal(174);
+		return;
+	}
+
 	if (first > second)
 		SWAP(first, second);
-	if (first == kMetalDetector || second == kMetalDetector)
-		sayGlobal(174);
-	else if (first == kLittleDemon && (second == kRope || second == kSteelCable))
+
+	if (first == kLittleDemon && (second == kRope || second == kSteelCable))
 		sayGlobal(176);
 	else if ((first == kChalkboard && second == kAolani) || (first == kLittleDemon && second == kChalkboard) ||
 			((first == kLittleDemon || first == kAolani) && (second == kChalk || second == kCoordinates || second == kSpellBook)))
@@ -145,6 +150,7 @@ void RunawayEngine::enterChapterTwo(uint entry) {
 	case kBeach: enterBeach(entry); break;
 	case kIslandMap:
 		_position = Common::Point(512, 300);
+		setFlag(kBeachEvents, flag(kBeachEvents) & ~kTriedHydroplane);
 		if (entry == 3161) {
 			sayGlobal(172, 3);
 			goTo(3200);
@@ -226,13 +232,15 @@ byte RunawayEngine::chapterTwoHotspot(byte id) const {
 			return _npcFrame >= 190 ? 3 : 5;
 		break;
 	case kMonkShack:
-		if (id == 2 && flag(kJoshuaHelping))
+		if (id == 6)
+			return flag(kBroncoFixed) ? 2 : 0;
+		if (id == 2 && (flag(kJoshuaHelping) || flag(kBroncoFixed)))
 			return 0;
 		if ((id == 3 || id == 4) && flag(kTookCable))
 			return 0;
 		if (id == 4 && !flag(kTriedCable))
 			return 3;
-		if (id == 5)
+		if (id == 5 && !flag(kBroncoFixed))
 			return 0;
 		break;
 	case kSurferCove:
@@ -284,7 +292,7 @@ byte RunawayEngine::chapterTwoHotspot(byte id) const {
 			return 3;
 		break;
 	case kIslandMap:
-		if ((id == 4 && !flag(kVisitedGraves)) || (id == 3 && !flag(kAskedSurfers) && !flag(kVisitedSurfers)))
+		if ((id == 3 && !flag(kVisitedSurfers)) || (id == 4 && !flag(kVisitedGraves)))
 			return 0;
 		break;
 	default:
@@ -447,7 +455,16 @@ void RunawayEngine::chooseChapterTwoTopic(const Topic &topic) {
 		converse(255);
 }
 
-const char *RunawayEngine::chapterTwoCaption(byte id) const {
+const char *RunawayEngine::chapterTwoCaption(byte id, bool use) const {
+	if (_room->id == kBeach && id == 11) {
+		if (flag(kSawBeachCar))
+			return use ? "GO AND SEE O'CONNOR" : "LOOK AT O'CONNOR";
+		return use ? "GO AND SEE THE SOLDIER" : "LOOK AT THE SOLDIER";
+	}
+	if (_room->id == kPhotoStand && id == 9)
+		return use ? "REMOVE INSTRUCTIONS STICKER" : "READ INSTRUCTIONS";
+	if (!use)
+		return nullptr;
 	switch (_room->id) {
 	case kBeachHummer:
 		if (id == 6 && flag(kSawPignon) == 1)
@@ -509,12 +526,44 @@ bool RunawayEngine::turnToSpeakInChapterTwo() {
 	return true;
 }
 
+bool RunawayEngine::readyForChapterTwoAnimation() const {
+	const Command &cmd = _commands.front();
+	if (_room->id == kMonkShack && cmd.value == 9) {
+		// Finish the current idle cycle before nodding or lifting the board.
+		if (cmd.x == 47 || cmd.x == 71 || cmd.x == 181)
+			return _npcFrame < 9 || _npcFrame > 45;
+		if (cmd.x == 345)
+			return _npcFrame < 314 || _npcFrame >= 344;
+	}
+	if (_room->id == kKoala && cmd.value == 6) {
+		if (cmd.x == 61 || cmd.x == 132 || cmd.x == 161)
+			return _npcFrame == 0 || _npcFrame == 32;
+		if (cmd.x == 86)
+			return _npcFrame == 87;
+	}
+	return true;
+}
+
 // Keep the actor's resting pose independently of Brian's next walk or gesture.
 void RunawayEngine::finishChapterTwoAnimation() {
 	switch (_room->id) {
 	case kHighway:
 		if (_animation == 4)
 			_npcFrame = _animationLast;
+		break;
+	case kMonkShack:
+		finishMonkAnimation();
+		break;
+	case kKoala:
+		if (_animation == 4) {
+			_npcTalking = _animationLast == 120;
+			if (!_npcTalking && _npcFrame >= 80)
+				_npcFrame = 122;
+		} else if (_animation == 6) {
+			_npcFrame = _animationLast == 160 ? 0 : _animationLast;
+			if (_animationLast >= 132)
+				_npcTalking = false;
+		}
 		break;
 	case kMilitaryCamp:
 		if (_animation == 6) {
@@ -562,6 +611,9 @@ void RunawayEngine::finishChapterTwoAnimation() {
 
 void RunawayEngine::advanceChapterTwo() {
 	switch (_room->id) {
+	case kBeach:
+		advanceBeach();
+		break;
 	case kBreakers:
 		advanceBreakers();
 		break;
@@ -593,10 +645,9 @@ void RunawayEngine::advanceChapterTwo() {
 		advanceLokelani();
 		break;
 	case kMonkShack:
-		if (_npcFrame >= 44)
-			_npcFrame = 9;
-		else
-			++_npcFrame;
+		if (_overlayFrame > 1 && ++_overlayFrame == _graphics[15].frameCount())
+			_overlayFrame = 1;
+		advanceMonk();
 		break;
 	case kSurferCove:
 		if (!flag(kKnifeRiding) && ++_npcFrame == 412)
@@ -830,6 +881,8 @@ void RunawayEngine::chapterTwoCues(uint first, uint last) {
 		{kMonkShack, 7, 4, 795, 424, {6, 13, 20}},
 		{kMonkShack, 7, 8, 848, 470, {26, 32, 38}},
 		{kMonkShack, 18, 8, 929, 540, {14, 15}},
+		{kBronco, 26, 8, 287, 830, {52, 53}},
+		{kBronco, 32, 8, 100, 973, {9, 15, 73, 80, 85}},
 		{kBeachHummer, 25, 1, 359, 322, {17, 21, 30, 35}},
 		{kBeachHummer, 27, 1, 359, 322, {25, 32, 38}},
 		{kBeachHummer, 27, 1, 450, 540, {17, 21, 26, 30}},
@@ -894,6 +947,7 @@ void RunawayEngine::chapterTwoCues(uint first, uint last) {
 		{kBronco, 16, 23, 190, 1}, {kBronco, 16, 23, 58, 1},
 		{kBronco, 22, 54, 191, 1}, {kBronco, 22, 54, 193, 1},
 		{kBronco, 26, 39, 57, 1}, {kBronco, 26, 51, 62, 1},
+		{kBronco, 32, 94, 58, 1}, {kBronco, 32, 105, 59, 1},
 		{kPhotoStand, 23, 10, 200, 1}, {kPhotoStand, 23, 34, 202, 1},
 		{kPhotoStand, 23, 74, 207, 1}, {kPhotoStand, 23, 142, 203, 1},
 		{kPhotoStand, 25, 18, 82, 1}, {kPhotoStand, 25, 110, 83, 1},
@@ -921,6 +975,12 @@ void RunawayEngine::chapterTwoCues(uint first, uint last) {
 	}
 	if (_room->id == kMonkShack && _animation == 18 && first <= 8 && last >= 8)
 		_audio.playEffect(flag(kSawCable) ? 155 : 157);
+	if (_room->id == kBronco && _animation == 32) {
+		if (first <= 84 && last >= 84)
+			_npcFrame = 79;
+		if (first <= 85 && last >= 85)
+			_audio.crossfadeMusic(12, 2000, 0);
+	}
 	if (_room->id == kRitualHut && _animation == 17 && first == 125 && _animationLast == 129)
 		_commandDelay = _audio.playAt(140 + randomVariant(4), 693, 0, 636, 255);
 }

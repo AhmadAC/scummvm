@@ -610,6 +610,9 @@ int global_messageHandler4(Command *cmd) {
 		if (!ani)
 			break;
 
+		// 43A070 of dobrynya: the movement -1 is a random one of the animation
+		g_ngi->_game->onStartMovement(cmd);
+
 		int flags = cmd->_z;
 		if (flags <= 0)
 			flags = -1;
@@ -714,8 +717,11 @@ int global_messageHandler4(Command *cmd) {
 			break;
 
 		ani = scene->findAniObjectByCopy(cmd->_parentId, cmd->_param);
-		if (!ani)
+		if (!ani) {
+			g_ngi->_game->onHideMissingAni(cmd);
+
 			break;
+		}
 
 		ani->hide();
 		break;
@@ -734,8 +740,12 @@ int global_messageHandler4(Command *cmd) {
 		if (scene)
 			ani = scene->findAniObjectByCopy(cmd->_parentId, cmd->_param);
 
-		if (!ani)
+		if (!ani) {
+			if (scene)
+				g_ngi->_game->onShowMissingAni(cmd);
+
 			break;
+		}
 
 		// the 2005 build only skips -1
 		if (g_ngi->usesEngine2005() ? cmd->_z != -1 : cmd->_z >= 0)
@@ -811,7 +821,8 @@ int global_messageHandler4(Command *cmd) {
 		if (!g_ngi->usesEngine2004())
 			return 0;
 
-		global_messageHandler4_postQueueHead(cmd);
+		if (!g_ngi->_game->handlePostQueueHead(cmd))
+			global_messageHandler4_postQueueHead(cmd);
 		break;
 	default:
 		return 0;
@@ -859,7 +870,7 @@ int MovGraph::messageHandler(Command *cmd) {
 		MovGraphNode *node = link->_graphSrc;
 
 		double sq = (ani->pivotY() - node->_y) * (ani->pivotY() - node->_y) + (ani->pivotX() - node->_x) * (ani->pivotX() - node->_x);
-		// MovGraph_messageHandler (458E00): the byte 2 of the first int of the node (field_14)
+		// MovGraph_messageHandler (458E00): the byte 2 of the flags of the node
 		int off = (static_cast<int>(node->_flags) >> 16) & 0xFF;
 		double off2 = ((static_cast<int>(link->_graphDst->_flags) >> 16) & 0xff) - off;
 

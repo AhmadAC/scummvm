@@ -1061,7 +1061,7 @@ bool VisibleObject::setPicAniInfo(const PicAniInfo &picAniInfo) {
 Texture::Texture() :
 	_x(0),
 	_y(0),
-	_field_44(0),
+	_z(0),
 	_hasMirroredBitmap(0),
 	_alpha(-1),
 	_width(0),
@@ -1078,7 +1078,7 @@ void Texture::loadPNG(const Common::Path &path, const Dims &sizeHint) {
 	Common::File file;
 	Image::PNGDecoder png;
 	if (!file.open(path) || !png.loadStream(file)) {
-		warning("Could not load scene texture %s (%d x %d)", path.toString().c_str(), _width, _height);
+		warning("Could not load scene texture %s (%d x %d)", transCyrillic(path.toString()), _width, _height);
 		_fileMissing = true;
 		return;
 	}
@@ -1096,7 +1096,7 @@ void Texture::loadPNG(const Common::Path &path, const Dims &sizeHint) {
 		_bitmap->_surface->setPalette(palette.data(), 0, palette.size());
 	if (png.hasTransparentColor())
 		_bitmap->_surface->setTransparentColor(png.getTransparentColor());
-	debugC(2, kDebugLoading, "Loaded scene texture %s (%d x %d)", path.toString().c_str(), _width, _height);
+	debugC(2, kDebugLoading, "Loaded scene texture %s (%d x %d)", transCyrillic(path.toString()), _width, _height);
 }
 
 void Texture::setPNG(const Common::Path &path, const Dims &size) {
@@ -1357,7 +1357,7 @@ void Texture::blitTo(Graphics::ManagedSurface &target, const Common::Point &posi
 
 	if (full.format.isCLUT8() && !full.hasPalette()) {
 		// a texture that could not be loaded is an empty 8 bit surface
-		warning("Texture::blitTo: the 8 bit texture %s has no palette and is not drawn", _memfilename.toString().c_str());
+		warning("Texture::blitTo: the 8 bit texture %s has no palette and is not drawn", transCyrillic(_memfilename.toString()));
 		return;
 	}
 
@@ -1419,7 +1419,7 @@ void Texture::blitTo(Graphics::ManagedSurface &target, const Common::Point &posi
 }
 
 void Texture::freePicture() {
-	debugC(5, kDebugMemory, "Texture::freePicture(): file: %s", _memfilename.toString().c_str());
+	debugC(5, kDebugMemory, "Texture::freePicture(): file: %s", transCyrillic(_memfilename.toString()));
 
 	if (_bitmap) {
 		if (testFlags() && !_hasMirroredBitmap) {
@@ -1437,13 +1437,29 @@ void Texture::unload() {
 	freeData();
 }
 
+// Texture_makeOwnPixelData (4A1630)
+void Texture::makeOwnPixelData() {
+	const Bitmap *source = getPixelData();
+
+	// guard: the original copies the pixel data without a test
+	if (!source)
+		return;
+
+	Bitmap *copy = new Bitmap(*source);
+
+	unload();
+
+	_bitmap.reset(copy);
+	setFlag1(true);
+}
+
 bool Texture::load(MfcArchive &file) {
 	debugC(5, kDebugLoading, "Texture::load()");
 	MemoryObject::load(file);
 
 	_x = file.readSint32LE();
 	_y = file.readSint32LE();
-	_field_44 = file.readUint16LE();
+	_z = file.readUint16LE();
 
 	assert(g_ngi->_gameProjectVersion >= 2);
 
@@ -1476,8 +1492,8 @@ bool Texture::load(MfcArchive &file) {
 
 	getData();
 
-	debugC(5, kDebugLoading, "Texture::load: loaded memobject=\"%s\" x=%d y=%d f44=%d width=%d height=%d alpha=%d memobject2=\"%s\"", _memfilename.toString().c_str(),
-				_x, _y, _field_44, _width, _height, _alpha, _memoryObject2->_memfilename.toString().c_str());
+	debugC(5, kDebugLoading, "Texture::load: loaded memobject=\"%s\" x=%d y=%d f44=%d width=%d height=%d alpha=%d memobject2=\"%s\"", transCyrillic(_memfilename.toString()),
+				_x, _y, _z, _width, _height, _alpha, transCyrillic(_memoryObject2->_memfilename.toString()));
 
 	return true;
 }
@@ -1502,7 +1518,7 @@ void Texture::blitTo(Graphics::ManagedSurface &target, const Common::Rect &sourc
 }
 
 void Texture::init() {
-	debugC(5, kDebugLoading, "Texture::init(), %s", _memfilename.toString().c_str());
+	debugC(5, kDebugLoading, "Texture::init(), %s", transCyrillic(_memfilename.toString()));
 
 	MemoryObject::getData();
 
@@ -1534,7 +1550,7 @@ void Texture::getDibInfo() {
 	}
 
 	if (!_data) {
-		warning("Texture::getDibInfo: data is empty <%s>", _memfilename.toString().c_str());
+		warning("Texture::getDibInfo: data is empty <%s>", transCyrillic(_memfilename.toString()));
 
 		MemoryObject::load();
 
@@ -1564,7 +1580,7 @@ void Texture::render(int x, int y, int style, int angle) {
 	int x1 = g_ngi->_gameVersion < 201501 ? _x : x;
 	int y1 = g_ngi->_gameVersion < 201501 ? _y : y;
 
-	debugC(7, kDebugDrawing, "Texture::render(%d, %d, %d, %d) (%s)", x, y, style, angle, _memfilename.toString().c_str());
+	debugC(7, kDebugDrawing, "Texture::render(%d, %d, %d, %d) (%s)", x, y, style, angle, transCyrillic(_memfilename.toString()));
 
 	if (x != -1)
 		x1 = x;
@@ -1596,6 +1612,10 @@ void Texture::render(int x, int y, int style, int angle) {
 
 	switch (style) {
 	case 1: {
+		// Texture_render (42AA20, 422C20): the flipped copy is made and dropped, nothing is drawn
+		if (g_ngi->usesEngine2005())
+			break;
+
 		//flip
 		const Dims dims = getDimensions();
 		Bitmap *flipped = _bitmap->flipVertical();
@@ -2609,7 +2629,7 @@ void NGIEngine::sceneFade(Scene *sc, bool direction) {
 			g_ngi->presentRect(area.left, area.top, area.width(), area.height());
 		} else {
 			drawAlphaRectangle(0, 0, g_ngi->_backgroundSurface.w, g_ngi->_backgroundSurface.h, direction ? dim : 255 - dim);
-			g_ngi->presentRect(0, 0, 800, 600);
+			g_ngi->presentRect(0, 0, g_ngi->gameWidth(), g_ngi->gameHeight());
 		}
 
 		g_ngi->_system->updateScreen();

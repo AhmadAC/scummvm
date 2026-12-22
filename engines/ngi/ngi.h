@@ -198,7 +198,7 @@ public:
 	// (200502 popovich, 201509 Full Pipe 2015 Android; NGI_PROJECT_NOTES.md)
 	const uint32 _gameVersion;
 	const EngineLine _engineLine;
-	/** dword_4859A8/4859AC (200408): scroll offset of the click, 0 at the start, never written */
+	/** g_scrollOffsetX/Y (4859A8/AC of 200408): scroll offset of the click, always 0 */
 	int _clickScrollX = 0;
 	int _clickScrollY = 0;
 	// The Android XML project of 2015 (Windows XML games from 200502 on use usesEngine2005)
@@ -263,6 +263,7 @@ public:
 	// CRender +24 in surface pixels, 0 at 800x600
 	int _wideOfs = 0;
 	int gameWidth() const { return _render._width; }
+	int gameHeight() const { return _render._height; }
 	void initRender(int width, int height);
 
 	/** CRender +156: declared first, so it is destroyed after everything that holds a texture */

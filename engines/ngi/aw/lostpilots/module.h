@@ -28,7 +28,7 @@ namespace NGI {
 
 namespace Lostpilots {
 
-// The arcade framework of Lostpilots
+// The arcade framework of Lostpilots; Vladimir builds on it
 class Module : public GameModule {
 public:
 	explicit Module(NGIEngine *vm) : GameModule(vm) {}
@@ -37,6 +37,8 @@ public:
 	void messageQueueCallback1(MessageQueue *queue, int par) override;
 	Scene *createScene(int sceneId) override;
 	bool usesVrtPutDib() override { return true; }
+	// AniObject_render (41C8E0), Movement_draw (41AE60): drawn at their size
+	bool scalesAnimations() override { return false; }
 	bool canSaveGameState() override;
 	bool canLoadGameState() override { return false; }
 	Common::Error loadGameState(int slot) override;

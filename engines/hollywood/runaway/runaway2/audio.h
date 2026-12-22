@@ -29,6 +29,9 @@
 #include "hollywood/sound.h"
 
 namespace Hollywood {
+
+Common::U32String decodeRunawayText(byte *record, uint size, byte key);
+
 namespace Runaway2 {
 
 struct Room;
@@ -36,7 +39,7 @@ struct Room;
 class RunawayAudio {
 public:
 	RunawayAudio(Audio::Mixer *mixer, Common::RandomSource &random) : _mixer(mixer), _random(random) {}
-	bool load();
+	bool load(uint lipRecordSize = 7);
 	void setRoom(uint chapter, const Room &room, uint entry, bool restore);
 	void setListenerPosition(Common::Point listener);
 	void update(uint elapsed);
@@ -52,6 +55,7 @@ public:
 	uint32 lineDuration() const { return _lineDuration; }
 	void stopRoomSound();
 	bool speaking() const { return _speech.channel.isPlaying(); }
+	void setSpeechVolume(byte volume) { _speech.channel.setVolume(volume); }
 	void stopSpeech() { _speech.channel.stop(); }
 	void playMusic(uint index, bool loop = false);
 	void crossfadeMusic(uint index, uint fadeOut, uint fadeIn);
@@ -59,6 +63,7 @@ public:
 	uint32 playAt(uint sample, int x, int y, int z, byte volume);
 	void updateTraffic(uint index, uint frame);
 	void updateRepairs(bool tools, bool interrupted);
+	uint32 surfPosition() const;
 	void playHumming(uint sample);
 	bool humming() const { return _humming.channel.isPlaying(); }
 	uint32 hummingPosition() const { return _humming.channel.elapsed(); }
@@ -89,6 +94,7 @@ private:
 	struct Ambience {
 		SoundChannel channel;
 		int sample = -1;
+		uint32 start = 0, duration = 0;
 	};
 	struct Music {
 		SoundChannel channel;
@@ -125,6 +131,7 @@ private:
 	uint _musicChannel = 0, _fadeTime = 0, _fadeDuration = 0, _fadeInDuration = 0;
 	uint32 _lineDuration = 0;
 	Common::File _text, _lipSync;
+	uint _lipRecordSize = 7;
 	Common::Array<uint32> _ids;
 	Common::Array<byte> _mouth, _eyes;
 	Effect _speech, _backgroundSpeech;

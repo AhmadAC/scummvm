@@ -134,6 +134,8 @@ public:
 
 	void freePicture();
 	void unload();
+	/** Texture_makeOwnPixelData (4A1630, 200605): the picture is copied, the file data goes */
+	void makeOwnPixelData();
 
 	bool load(MfcArchive &file) override;
 	void loadPNG(const Common::Path &path, const Dims &sizeHint);
@@ -172,7 +174,7 @@ public:
 	/** Texture_getDimensions (42AC60, 200502): loads the pixels first when the size is not known */
 	Dims getDimensions() const;
 	/** the word after the position (+80 of the texture): the z of a picture of the 200502 builds */
-	int getField44() const { return _field_44; }
+	int getZ() const { return _z; }
 	/** a texture without pixels that only has a size (CGridObject) */
 	void setDimensions(const Dims &size) { _width = size.x; _height = size.y; }
 	bool isPointInside(int x, int y);
@@ -217,7 +219,7 @@ protected:
 	int _overlayAlpha = 0;
 	/** Texture +56 */
 	Common::ScopedPtr<Bitmap> _convertedBitmap;
-	int _field_44;
+	int _z;
 	int _width;
 	int _height;
 	Common::ScopedPtr<Bitmap> _bitmap;

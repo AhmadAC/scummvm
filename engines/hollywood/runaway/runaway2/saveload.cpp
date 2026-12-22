@@ -146,8 +146,8 @@ Common::Error RunawayEngine::loadGameStream(Common::SeekableReadStream *stream) 
 		byte maximum = 1;
 		switch (i) {
 		case kLeverPulls: case kFedParrot: case kLookedShelterDoor: maximum = 5; break;
-		case kAskedGina: case kQuestionedSoldier:
-		case kIdentifiedMonk: case kBroncoFixed: case kMetFigure: case kDemonOnStand:
+		case kAskedGina: case kQuestionedSoldier: case kMonkChalkboard:
+		case kIdentifiedMonk: case kBroncoFixed: case kMetFigure: case kDemonOnStand: case kBehindPanel:
 		case kLeverSlips: case kParrotPrompts: case kSill: case kTrap: case kFlask: case kAskedGrog: maximum = 2; break;
 		case kBreakerWarnings: case kAolaniDialogue:
 		case kConsole: case kHoundGreeting: case kSeedPile: case kGlobeStep: case kForcedDoors: case kFuelMix: maximum = 3; break;
@@ -164,7 +164,7 @@ Common::Error RunawayEngine::loadGameStream(Common::SeekableReadStream *stream) 
 		case kBlockedDoor: case kLockedIn: case kMagnetRequest: case kStairsRemarks: maximum = 2; break;
 		case kGlobeAngle: maximum = 35; break;
 		case kCampEvents: case kMetLokelani: case kCoveReplies: maximum = 7; break;
-		case kBeachEvents: maximum = 31; break;
+		case kBeachEvents: maximum = 63; break;
 		case kHoundTune: maximum = 8; break;
 		case kChapterFourReplies: case kPortraits: maximum = 63; break;
 		case kBreakerSwitches: maximum = 127; break;

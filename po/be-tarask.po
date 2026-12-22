@@ -7,7 +7,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: ScummVM 2.3.0git\n"
 "Report-Msgid-Bugs-To: scummvm-devel@lists.scummvm.org\n"
-"POT-Creation-Date: 2026-12-17 00:44+0000\n"
+"POT-Creation-Date: 2026-12-22 07:28+0000\n"
 "PO-Revision-Date: 2023-02-26 15:01+0000\n"
 "Last-Translator: Kastuś K. <oakum2334@gmail.com>\n"
 "Language-Team: Belarusian (Taraškievica) <https://translations.scummvm.org/"
@@ -92,7 +92,7 @@ msgstr "Закрыць"
 #: gui/browser.cpp:64 gui/launcher.cpp:277 gui/launcher.cpp:959
 #: backends/platform/sdl/macosx/appmenu_osx.mm:319
 #: engines/access/metaengine.cpp:387 engines/bladerunner/metaengine.cpp:321
-#: engines/ngi/metaengine.cpp:222 engines/supernova/metaengine.cpp:238
+#: engines/ngi/metaengine.cpp:223 engines/supernova/metaengine.cpp:238
 #: engines/tucker/metaengine.cpp:215 engines/zvision/metaengine.cpp:246
 msgid "Help"
 msgstr "Дапамога"
@@ -1123,7 +1123,7 @@ msgid "GUI"
 msgstr "Графічны інтэрфэйс"
 
 #. I18N: Action in In Cold Blood
-#: gui/gui-manager.cpp:174 engines/harold/metaengine.cpp:70
+#: gui/gui-manager.cpp:174 engines/harold/metaengine.cpp:82
 #: engines/hpl1/metaengine.cpp:91 engines/icb/icb.cpp:95
 #: engines/icb/icb.cpp:173 engines/lab/metaengine.cpp:160
 #: engines/macs2/metaengine.cpp:46 engines/mohawk/myst.cpp:572
@@ -1140,7 +1140,8 @@ msgstr "Інтэракцыя"
 #: engines/dragons/metaengine.cpp:158 engines/fool/metaengine.cpp:159
 #: engines/freescape/movement.cpp:36 engines/got/metaengine.cpp:70
 #: engines/griffon/metaengine.cpp:121 engines/grim/grim.cpp:504
-#: engines/grim/grim.cpp:586 engines/icb/icb.cpp:68 engines/icb/icb.cpp:152
+#: engines/grim/grim.cpp:586 engines/harold/metaengine.cpp:136
+#: engines/icb/icb.cpp:68 engines/icb/icb.cpp:152
 #: engines/igor/metaengine.cpp:122 engines/scumm/metaengine.cpp:1249
 #: engines/scumm/insane/mortimer/mortimer.cpp:94
 #: engines/supernova/metaengine.cpp:273 engines/twine/metaengine.cpp:430
@@ -1168,7 +1169,8 @@ msgstr "Угару"
 #: engines/dragons/metaengine.cpp:164 engines/fool/metaengine.cpp:165
 #: engines/freescape/movement.cpp:45 engines/got/metaengine.cpp:71
 #: engines/griffon/metaengine.cpp:127 engines/grim/grim.cpp:509
-#: engines/grim/grim.cpp:591 engines/icb/icb.cpp:73 engines/icb/icb.cpp:157
+#: engines/grim/grim.cpp:591 engines/harold/metaengine.cpp:137
+#: engines/icb/icb.cpp:73 engines/icb/icb.cpp:157
 #: engines/igor/metaengine.cpp:123 engines/scumm/metaengine.cpp:1216
 #: engines/scumm/insane/mortimer/mortimer.cpp:94
 #: engines/supernova/metaengine.cpp:279 engines/twine/metaengine.cpp:437
@@ -1196,7 +1198,8 @@ msgstr "Уніз"
 #: engines/dragons/metaengine.cpp:170 engines/fool/metaengine.cpp:171
 #: engines/glk/dialogs.cpp:371 engines/got/metaengine.cpp:72
 #: engines/griffon/metaengine.cpp:133 engines/grim/grim.cpp:514
-#: engines/grim/grim.cpp:596 engines/icb/icb.cpp:78 engines/icb/icb.cpp:162
+#: engines/grim/grim.cpp:596 engines/harold/metaengine.cpp:138
+#: engines/icb/icb.cpp:78 engines/icb/icb.cpp:162
 #: engines/igor/metaengine.cpp:124 engines/scumm/metaengine.cpp:1229
 #: engines/scumm/insane/mortimer/mortimer.cpp:94
 #: engines/twine/metaengine.cpp:452 engines/twine/metaengine.cpp:520
@@ -1223,7 +1226,8 @@ msgstr "Налева"
 #: engines/dragons/metaengine.cpp:176 engines/fool/metaengine.cpp:177
 #: engines/glk/dialogs.cpp:373 engines/got/metaengine.cpp:73
 #: engines/griffon/metaengine.cpp:139 engines/grim/grim.cpp:519
-#: engines/grim/grim.cpp:601 engines/icb/icb.cpp:83 engines/icb/icb.cpp:167
+#: engines/grim/grim.cpp:601 engines/harold/metaengine.cpp:139
+#: engines/icb/icb.cpp:83 engines/icb/icb.cpp:167
 #: engines/igor/metaengine.cpp:125 engines/scumm/metaengine.cpp:1236
 #: engines/scumm/insane/mortimer/mortimer.cpp:94
 #: engines/twine/metaengine.cpp:444 engines/twine/metaengine.cpp:513
@@ -2771,7 +2775,7 @@ msgstr ""
 
 #: gui/options.cpp:2977 engines/engine.cpp:677
 #: engines/access/metaengine.cpp:325 engines/drascula/metaengine.cpp:255
-#: engines/harold/metaengine.cpp:89 engines/queen/metaengine.cpp:269
+#: engines/harold/metaengine.cpp:106 engines/queen/metaengine.cpp:269
 #: engines/sherlock/metaengine.cpp:410 engines/ultima/nuvie/metaengine.cpp:71
 msgid "Move"
 msgstr "Перамясьціць"
@@ -3982,7 +3986,7 @@ msgstr "ПАМЫЛКА: Ня выйшла перанесьці захоў у н�
 
 #: engines/engine.cpp:715 engines/savestate.cpp:103
 #: backends/platform/ios7/ios7_osys_main.cpp:269 engines/mm/xeen/saves.cpp:293
-#: engines/sky/metaengine.cpp:222
+#: engines/sky/metaengine.cpp:223
 msgid "Autosave"
 msgstr "Аўтазахаваньне"
 
@@ -4206,8 +4210,8 @@ msgstr "Правы пстрык"
 #: engines/hypno/metaengine.cpp:456 engines/icb/icb.cpp:137
 #: engines/icb/icb.cpp:203 engines/igor/metaengine.cpp:119
 #: engines/mohawk/myst.cpp:595 engines/mohawk/riven.cpp:876
-#: engines/ngi/metaengine.cpp:196 engines/scumm/insane/mortimer/mortimer.cpp:75
-#: engines/sky/metaengine.cpp:130 engines/sludge/keymapper_tables.h:55
+#: engines/ngi/metaengine.cpp:197 engines/scumm/insane/mortimer/mortimer.cpp:75
+#: engines/sky/metaengine.cpp:131 engines/sludge/keymapper_tables.h:55
 #: engines/sludge/keymapper_tables.h:128 engines/sludge/keymapper_tables.h:190
 #: engines/sludge/keymapper_tables.h:246 engines/sludge/keymapper_tables.h:265
 #: engines/sludge/keymapper_tables.h:462 engines/sludge/keymapper_tables.h:493
@@ -4218,7 +4222,6 @@ msgid "Pause"
 msgstr "Перапынак"
 
 #: engines/metaengine.cpp:120 engines/harvester/metaengine.cpp:93
-#: engines/hollywood/runaway/runaway1/engine.cpp:787
 #: engines/igor/metaengine.cpp:98 engines/parallaction/metaengine.cpp:165
 #: engines/scumm/insane/mortimer/mortimer.cpp:79
 #: engines/ultima/ultima8/metaengine.cpp:47
@@ -4244,8 +4247,8 @@ msgstr "Мэню гульні"
 msgid "Skip"
 msgstr "Прапусьціць"
 
-#: engines/metaengine.cpp:134 engines/hollywood/runaway/runaway1/engine.cpp:809
-#: engines/sky/metaengine.cpp:125 engines/supernova/metaengine.cpp:315
+#: engines/metaengine.cpp:134 engines/sky/metaengine.cpp:126
+#: engines/supernova/metaengine.cpp:315
 msgid "Skip line"
 msgstr "Прапусьціць радок"
 
@@ -4259,7 +4262,7 @@ msgstr "Дыялёг прадбачнага ўводу"
 #: engines/metaengine.cpp:146 engines/bladerunner/metaengine.cpp:273
 #: engines/griffon/metaengine.cpp:115 engines/grim/grim.cpp:562
 #: engines/grim/grim.cpp:662 engines/igor/metaengine.cpp:117
-#: engines/sky/metaengine.cpp:105 engines/wintermute/keymapper_tables.h:57
+#: engines/sky/metaengine.cpp:106 engines/wintermute/keymapper_tables.h:57
 msgid "Confirm"
 msgstr "Пацьвердзіць"
 
@@ -4520,7 +4523,7 @@ msgid "Display keyboard"
 msgstr "Паказваць клявіятуру"
 
 #: backends/events/default/default-events.cpp:373
-#: engines/ngi/metaengine.cpp:209
+#: engines/ngi/metaengine.cpp:210
 msgid "Toggle mute"
 msgstr "Прыбраць гук"
 
@@ -4593,38 +4596,38 @@ msgstr "Расьцягнуць па акну"
 msgid "Fit to window (4:3)"
 msgstr "Па памеру акна (4:3)"
 
-#: backends/graphics/openglsdl/openglsdl-graphics.cpp:1035
+#: backends/graphics/openglsdl/openglsdl-graphics.cpp:1036
 #, c-format
 msgid "Resolution: %dx%d"
 msgstr "Разрознасьць: %dx%d"
 
-#: backends/graphics/openglsdl/openglsdl-graphics.cpp:1079
-#: backends/graphics/surfacesdl/surfacesdl-graphics.cpp:2887
+#: backends/graphics/openglsdl/openglsdl-graphics.cpp:1080
+#: backends/graphics/surfacesdl/surfacesdl-graphics.cpp:2907
 msgid "Active graphics filter:"
 msgstr "Дзейны графічны фільтар:"
 
-#: backends/graphics/openglsdl/openglsdl-graphics.cpp:1100
-#: backends/graphics/surfacesdl/surfacesdl-graphics.cpp:2921
+#: backends/graphics/openglsdl/openglsdl-graphics.cpp:1101
+#: backends/graphics/surfacesdl/surfacesdl-graphics.cpp:2941
 msgid "Enabled aspect ratio correction"
 msgstr "Карэкцыя прапорцыяў экрану далучана"
 
-#: backends/graphics/openglsdl/openglsdl-graphics.cpp:1102
-#: backends/graphics/surfacesdl/surfacesdl-graphics.cpp:2927
+#: backends/graphics/openglsdl/openglsdl-graphics.cpp:1103
+#: backends/graphics/surfacesdl/surfacesdl-graphics.cpp:2947
 msgid "Disabled aspect ratio correction"
 msgstr "Карэкцыя прапорцыяў экрану адлучана"
 
-#: backends/graphics/openglsdl/openglsdl-graphics.cpp:1115
-#: backends/graphics/surfacesdl/surfacesdl-graphics.cpp:2943
+#: backends/graphics/openglsdl/openglsdl-graphics.cpp:1116
+#: backends/graphics/surfacesdl/surfacesdl-graphics.cpp:2963
 msgid "Filtering enabled"
 msgstr "Фільтраваньне далучана"
 
-#: backends/graphics/openglsdl/openglsdl-graphics.cpp:1117
-#: backends/graphics/surfacesdl/surfacesdl-graphics.cpp:2945
+#: backends/graphics/openglsdl/openglsdl-graphics.cpp:1118
+#: backends/graphics/surfacesdl/surfacesdl-graphics.cpp:2965
 msgid "Filtering disabled"
 msgstr "Фільтраваньне адлучана"
 
-#: backends/graphics/openglsdl/openglsdl-graphics.cpp:1143
-#: backends/graphics/surfacesdl/surfacesdl-graphics.cpp:2972
+#: backends/graphics/openglsdl/openglsdl-graphics.cpp:1144
+#: backends/graphics/surfacesdl/surfacesdl-graphics.cpp:2992
 msgid "Stretch mode"
 msgstr "Рэжым расьцягу"
 
@@ -5193,12 +5196,12 @@ msgstr "Y"
 #: backends/platform/sdl/opendingux/opendingux.cpp:57
 #: backends/platform/sdl/ps3/ps3.cpp:50 backends/platform/sdl/psp2/psp2.cpp:52
 #: engines/bagel/metaengine.cpp:64 engines/efh/metaengine.cpp:397
-#: engines/got/metaengine.cpp:76 engines/hypno/metaengine.cpp:449
-#: engines/mm/mm1/metaengine.cpp:50 engines/mm/mm1/metaengine.cpp:72
-#: engines/mm/mm1/metaengine.cpp:129 engines/sherlock/metaengine.cpp:660
-#: engines/sherlock/metaengine.cpp:672 engines/sherlock/metaengine.cpp:1014
-#: engines/supernova/metaengine.cpp:303 engines/titanic/metaengine.cpp:233
-#: engines/ultima/ultima0/metaengine.cpp:51
+#: engines/got/metaengine.cpp:76 engines/harold/metaengine.cpp:140
+#: engines/hypno/metaengine.cpp:449 engines/mm/mm1/metaengine.cpp:50
+#: engines/mm/mm1/metaengine.cpp:72 engines/mm/mm1/metaengine.cpp:129
+#: engines/sherlock/metaengine.cpp:660 engines/sherlock/metaengine.cpp:672
+#: engines/sherlock/metaengine.cpp:1014 engines/supernova/metaengine.cpp:303
+#: engines/titanic/metaengine.cpp:233 engines/ultima/ultima0/metaengine.cpp:51
 msgid "Select"
 msgstr "Выбраць"
 
@@ -6579,7 +6582,7 @@ msgstr "Узяць"
 #: engines/scumm/help.cpp:201 engines/scumm/help.cpp:216
 #: engines/scumm/help.cpp:227 engines/scumm/help.cpp:253
 #: engines/sherlock/metaengine.cpp:440 engines/sherlock/metaengine.cpp:561
-#: engines/sky/metaengine.cpp:99 engines/sludge/keymapper_tables.h:336
+#: engines/sky/metaengine.cpp:100 engines/sludge/keymapper_tables.h:336
 #: engines/supernova/metaengine.cpp:356 engines/tot/metaengine.cpp:139
 #: engines/tsage/metaengine.cpp:211 engines/twp/metaengine.cpp:185
 #: engines/ultima/ultima4/metaengine.cpp:74
@@ -6623,20 +6626,18 @@ msgstr "Зьняць"
 #: engines/dragons/metaengine.cpp:147 engines/drascula/metaengine.cpp:218
 #: engines/griffon/metaengine.cpp:152 engines/grim/grim.cpp:544
 #: engines/grim/grim.cpp:644 engines/harvester/metaengine.cpp:92
-#: engines/hdb/metaengine.cpp:251
-#: engines/hollywood/runaway/runaway1/engine.cpp:798
-#: engines/hpl1/metaengine.cpp:94 engines/icb/icb.cpp:101
-#: engines/icb/icb.cpp:179 engines/macs2/metaengine.cpp:64
-#: engines/petka/metaengine.cpp:173 engines/phoenixvr/metaengine.cpp:82
-#: engines/scumm/help.cpp:228 engines/scumm/help.cpp:237
-#: engines/scumm/help.cpp:244 engines/scumm/help.cpp:252
-#: engines/sherlock/metaengine.cpp:435 engines/sludge/keymapper_tables.h:61
-#: engines/sludge/keymapper_tables.h:122 engines/sludge/keymapper_tables.h:171
-#: engines/sludge/keymapper_tables.h:184 engines/sludge/keymapper_tables.h:220
-#: engines/sludge/keymapper_tables.h:259 engines/stark/metaengine.cpp:267
-#: engines/tinsel/metaengine.cpp:313 engines/titanic/metaengine.cpp:244
-#: engines/titanic/metaengine.cpp:297 engines/twine/metaengine.cpp:370
-#: engines/zvision/metaengine.cpp:252
+#: engines/hdb/metaengine.cpp:251 engines/hpl1/metaengine.cpp:94
+#: engines/icb/icb.cpp:101 engines/icb/icb.cpp:179
+#: engines/macs2/metaengine.cpp:64 engines/petka/metaengine.cpp:173
+#: engines/phoenixvr/metaengine.cpp:82 engines/scumm/help.cpp:228
+#: engines/scumm/help.cpp:237 engines/scumm/help.cpp:244
+#: engines/scumm/help.cpp:252 engines/sherlock/metaengine.cpp:435
+#: engines/sludge/keymapper_tables.h:61 engines/sludge/keymapper_tables.h:122
+#: engines/sludge/keymapper_tables.h:171 engines/sludge/keymapper_tables.h:184
+#: engines/sludge/keymapper_tables.h:220 engines/sludge/keymapper_tables.h:259
+#: engines/stark/metaengine.cpp:267 engines/tinsel/metaengine.cpp:313
+#: engines/titanic/metaengine.cpp:244 engines/titanic/metaengine.cpp:297
+#: engines/twine/metaengine.cpp:370 engines/zvision/metaengine.cpp:252
 msgid "Inventory"
 msgstr "Рыштунак"
 
@@ -6782,7 +6783,7 @@ msgstr ""
 #: engines/phoenixvr/metaengine.cpp:47 engines/sci/detection_options.h:118
 #: engines/sherlock/metaengine.cpp:47 engines/toltecs/metaengine.cpp:44
 #: engines/trecision/metaengine.cpp:41 engines/ultima/metaengine.cpp:74
-#: engines/waynesworld/metaengine.cpp:37 engines/zvision/metaengine.cpp:42
+#: engines/ww/metaengine.cpp:37 engines/zvision/metaengine.cpp:42
 msgid "Use original save/load screens"
 msgstr "Выкарыстоўваць арыґінальныя экраны захаваньня/заладаваньня"
 
@@ -6798,7 +6799,7 @@ msgstr "Выкарыстоўваць арыґінальныя экраны за�
 #: engines/phoenixvr/metaengine.cpp:48 engines/sci/detection_options.h:119
 #: engines/sherlock/metaengine.cpp:48 engines/toltecs/metaengine.cpp:45
 #: engines/trecision/metaengine.cpp:42 engines/ultima/metaengine.cpp:75
-#: engines/waynesworld/metaengine.cpp:38 engines/zvision/metaengine.cpp:43
+#: engines/ww/metaengine.cpp:38 engines/zvision/metaengine.cpp:43
 msgid "Use the original save/load screens instead of the ScummVM ones"
 msgstr ""
 "Выкарыстоўваць арыґінальныя экраны захаваньня/заладаваньня замест экранаў "
@@ -7067,7 +7068,7 @@ msgstr "Гучнасьць спэцыяльных гукавых эфэктаў"
 
 #. I18N: Speeds up the game to twice its normal speed
 #: engines/agos/metaengine.cpp:204 engines/igor/metaengine.cpp:120
-#: engines/queen/metaengine.cpp:192 engines/sky/metaengine.cpp:135
+#: engines/queen/metaengine.cpp:192 engines/sky/metaengine.cpp:136
 #: engines/teenagent/metaengine.cpp:239 engines/touche/metaengine.cpp:171
 msgid "Toggle fast mode"
 msgstr "Перамыканьне хуткага рэжыму"
@@ -7568,14 +7569,14 @@ msgstr ""
 #: engines/bagel/metaengine.cpp:59 engines/bagel/metaengine.cpp:65
 #: engines/bbvs/metaengine.cpp:111 engines/cruise/metaengine.cpp:223
 #: engines/freescape/movement.cpp:117 engines/got/metaengine.cpp:78
-#: engines/harold/metaengine.cpp:76 engines/hugo/metaengine.cpp:197
-#: engines/igor/metaengine.cpp:116 engines/lure/metaengine.cpp:209
-#: engines/mads/metaengine.cpp:282 engines/mm/mm1/metaengine.cpp:42
-#: engines/mm/mm1/metaengine.cpp:48 engines/mm/mm1/metaengine.cpp:70
-#: engines/saga/metaengine.cpp:328 engines/tinsel/metaengine.cpp:258
-#: engines/tsage/metaengine.cpp:190 engines/tucker/metaengine.cpp:221
-#: engines/twine/metaengine.cpp:388 engines/ultima/ultima0/metaengine.cpp:44
-#: engines/vcruise/metaengine.cpp:164 engines/wintermute/keymapper_tables.h:63
+#: engines/hugo/metaengine.cpp:197 engines/igor/metaengine.cpp:116
+#: engines/lure/metaengine.cpp:209 engines/mads/metaengine.cpp:282
+#: engines/mm/mm1/metaengine.cpp:42 engines/mm/mm1/metaengine.cpp:48
+#: engines/mm/mm1/metaengine.cpp:70 engines/saga/metaengine.cpp:328
+#: engines/tinsel/metaengine.cpp:258 engines/tsage/metaengine.cpp:190
+#: engines/tucker/metaengine.cpp:221 engines/twine/metaengine.cpp:388
+#: engines/ultima/ultima0/metaengine.cpp:44 engines/vcruise/metaengine.cpp:164
+#: engines/wintermute/keymapper_tables.h:63
 msgid "Escape"
 msgstr "Выйсьці"
 
@@ -8662,7 +8663,7 @@ msgid "Show the original language setup screen every time the game starts"
 msgstr ""
 
 #: engines/comfy/metaengine.cpp:49 engines/hypno/metaengine.cpp:203
-#: engines/lab/metaengine.cpp:209 engines/ngi/metaengine.cpp:229
+#: engines/lab/metaengine.cpp:209 engines/ngi/metaengine.cpp:230
 #: engines/sherlock/metaengine.cpp:872 engines/teenagent/metaengine.cpp:232
 #: engines/toon/metaengine.cpp:98 engines/voyeur/metaengine.cpp:235
 #, fuzzy
@@ -9148,7 +9149,7 @@ msgstr "Ператвараць тэкст у мову ў субтытрах (к�
 msgid "Skip intro / Exit map or inventory"
 msgstr ""
 
-#: engines/draci/metaengine.cpp:218 engines/ngi/metaengine.cpp:252
+#: engines/draci/metaengine.cpp:218 engines/ngi/metaengine.cpp:253
 #, fuzzy
 #| msgid "Open Holomap"
 msgid "Open map"
@@ -11003,53 +11004,71 @@ msgstr ""
 msgid "Original"
 msgstr "Арыґінальнае захаваньне"
 
-#: engines/harold/metaengine.cpp:67
+#: engines/harold/metaengine.cpp:79
 msgid "J.B. Harold: Blue Chicago Blues"
 msgstr ""
 
-#: engines/harold/metaengine.cpp:83
+#: engines/harold/metaengine.cpp:87
+#, fuzzy
+#| msgid "Game menu"
+msgid "Back / System menu"
+msgstr "Мэню гульні"
+
+#: engines/harold/metaengine.cpp:94
 #, fuzzy
 #| msgid "Skip dialogue"
 msgid "Skip / Advance"
 msgstr "Прапусьціць дыялёг"
 
-#: engines/harold/metaengine.cpp:99
+#: engines/harold/metaengine.cpp:100
+#, fuzzy
+#| msgid "Pause game"
+msgid "Pause / Resume"
+msgstr "Перапынак гульні"
+
+#: engines/harold/metaengine.cpp:116
 #, fuzzy
 msgid "Choice 1"
 msgstr "Выбярыце тэму"
 
-#: engines/harold/metaengine.cpp:99
+#: engines/harold/metaengine.cpp:116
 #, fuzzy
 msgid "Choice 2"
 msgstr "Выбярыце тэму"
 
-#: engines/harold/metaengine.cpp:99
+#: engines/harold/metaengine.cpp:116
 #, fuzzy
 msgid "Choice 3"
 msgstr "Выбярыце тэму"
 
-#: engines/harold/metaengine.cpp:100
+#: engines/harold/metaengine.cpp:117
 #, fuzzy
 msgid "Choice 4"
 msgstr "Выбярыце тэму"
 
-#: engines/harold/metaengine.cpp:100
+#: engines/harold/metaengine.cpp:117
 #, fuzzy
 msgid "Choice 5"
 msgstr "Выбярыце тэму"
 
-#: engines/harold/metaengine.cpp:100
+#: engines/harold/metaengine.cpp:117
 #, fuzzy
 msgid "Choice 6"
 msgstr "Выбярыце тэму"
 
-#: engines/harold/metaengine.cpp:101
+#: engines/harold/metaengine.cpp:118
 msgid "Choice 7"
 msgstr ""
 
-#: engines/harold/metaengine.cpp:101
+#: engines/harold/metaengine.cpp:118
 msgid "Choice 8"
 msgstr ""
+
+#: engines/harold/metaengine.cpp:128
+#, fuzzy
+#| msgid "Behaviour Action"
+msgid "Navigation"
+msgstr "Паводзіны"
 
 #: engines/harvester/metaengine.cpp:37
 #, fuzzy
@@ -11157,54 +11176,9 @@ msgstr "Далучыць студыйных гледачоў"
 msgid "Pan voices and footsteps according to their positions on screen"
 msgstr ""
 
-#: engines/hollywood/runaway/runaway1/engine.cpp:391
+#: engines/hollywood/runaway/runaway1/engine.cpp:389
 msgid "Cannot load the Runaway iOS speech cues."
 msgstr ""
-
-#: engines/hollywood/runaway/runaway1/engine.cpp:755
-#, fuzzy
-#| msgid "Look at"
-msgid "Perform action"
-msgstr "Глядзець на"
-
-#: engines/hollywood/runaway/runaway1/engine.cpp:761
-#: engines/hollywood/runaway/runaway1/engine.cpp:804
-#, fuzzy
-#| msgid "Next action"
-msgid "Next action / Cancel"
-msgstr "Наступная дзея"
-
-#: engines/hollywood/runaway/runaway1/engine.cpp:767
-#: engines/sherlock/metaengine.cpp:578
-#, fuzzy
-#| msgid "Move left"
-msgid "Scroll left"
-msgstr "Рухацца налева"
-
-#: engines/hollywood/runaway/runaway1/engine.cpp:772
-#: engines/sherlock/metaengine.cpp:584
-#, fuzzy
-#| msgid "Move right"
-msgid "Scroll right"
-msgstr "Рухацца направа"
-
-#: engines/hollywood/runaway/runaway1/engine.cpp:777
-#, fuzzy
-#| msgid "Scroll list up"
-msgid "Scroll to the left edge"
-msgstr "Прагартаць сьпіс угару"
-
-#: engines/hollywood/runaway/runaway1/engine.cpp:782
-#, fuzzy
-#| msgid "Move left"
-msgid "Scroll to the right edge"
-msgstr "Рухацца налева"
-
-#: engines/hollywood/runaway/runaway1/engine.cpp:793
-#, fuzzy
-#| msgid "Skip cutscene"
-msgid "Skip cutscene / Cancel action / Menu"
-msgstr "Прапусьціць сцэнку"
 
 #: engines/hopkins/base_enhancements.cpp:313
 #, fuzzy
@@ -13530,25 +13504,37 @@ msgid ""
 "patch by HeR Interactive."
 msgstr ""
 
-#: engines/nancy/metaengine.cpp:168
+#: engines/nancy/metaengine.cpp:116
+#, fuzzy
+#| msgid "Enable restored content"
+msgid "Enable bonus edition content"
+msgstr "Далучыць адноўлены зьмест"
+
+#: engines/nancy/metaengine.cpp:117
+msgid ""
+"Enable the extra content of the Bonus Editions, such as the charms to "
+"collect and the cellphone games"
+msgstr ""
+
+#: engines/nancy/metaengine.cpp:179
 #, fuzzy
 #| msgid "Game Options"
 msgid "Game description is null"
 msgstr "~Н~алады гульні"
 
-#: engines/nancy/metaengine.cpp:175
+#: engines/nancy/metaengine.cpp:186
 #, fuzzy
 #| msgid "AGOS 2 support is not compiled in"
 msgid "Support for Nancy Drew 18 is not compiled in"
 msgstr "Падтрыманьне AGOS 2 не сабранае"
 
-#: engines/nancy/metaengine.cpp:181
+#: engines/nancy/metaengine.cpp:192
 #, fuzzy
 #| msgid "Escape from Monkey Island support is not compiled in"
 msgid "Support for Nancy Drew 19 and newer is not compiled in"
 msgstr "Падтрыманьне Monkey Island не сабранае"
 
-#: engines/nancy/metaengine.cpp:188
+#: engines/nancy/metaengine.cpp:199
 #, fuzzy
 #| msgid "Escape from Monkey Island support is not compiled in"
 msgid "Support for Nancy Drew 26 and newer is not compiled in"
@@ -13607,7 +13593,7 @@ msgstr "~Н~алады гульні"
 msgid "Pause menu keymappings"
 msgstr "~Н~алады гульні"
 
-#: engines/neverhood/metaengine.cpp:192 engines/ngi/metaengine.cpp:183
+#: engines/neverhood/metaengine.cpp:192 engines/ngi/metaengine.cpp:184
 #: engines/prince/metaengine.cpp:231 engines/queen/metaengine.cpp:180
 #: engines/sludge/keymapper_tables.h:86 engines/sludge/keymapper_tables.h:135
 #: engines/sludge/keymapper_tables.h:178 engines/sludge/keymapper_tables.h:214
@@ -13676,39 +13662,39 @@ msgstr "~Н~алады гульні"
 msgid "Dialog keymappings"
 msgstr "~Н~алады гульні"
 
-#: engines/ngi/metaengine.cpp:189
+#: engines/ngi/metaengine.cpp:190
 #, fuzzy
 #| msgid "Select a Theme"
 msgid "Deselect item"
 msgstr "Выбярыце тэму"
 
 #. I18N: Stops all currently playing sounds.
-#: engines/ngi/metaengine.cpp:203
+#: engines/ngi/metaengine.cpp:204
 #, fuzzy
 #| msgid "Toggle mute"
 msgid "Stop sounds"
 msgstr "Прыбраць гук"
 
-#: engines/ngi/metaengine.cpp:215 engines/teenagent/metaengine.cpp:226
+#: engines/ngi/metaengine.cpp:216 engines/teenagent/metaengine.cpp:226
 #, fuzzy
 #| msgid "Toggle Inventory/IQ Points display"
 msgid "Toggle inventory"
 msgstr "Пералучыць рыштунак/экран пунктаў IQ"
 
-#: engines/ngi/metaengine.cpp:237
+#: engines/ngi/metaengine.cpp:238
 #, fuzzy
 #| msgid "Show credits"
 msgid "Skip credits"
 msgstr "Паказаць тытры"
 
 #. I18N: Closes any open dialogs, such as save game dialog.
-#: engines/ngi/metaengine.cpp:244
+#: engines/ngi/metaengine.cpp:245
 #, fuzzy
 #| msgid "Close"
 msgid "Close dialog"
 msgstr "Закрыць"
 
-#: engines/ngi/metaengine.cpp:258
+#: engines/ngi/metaengine.cpp:259
 #, fuzzy
 #| msgid "Close"
 msgid "Close map"
@@ -16394,6 +16380,18 @@ msgstr "Першая старонка"
 msgid "Last page"
 msgstr "Апошняя старонка"
 
+#: engines/sherlock/metaengine.cpp:578
+#, fuzzy
+#| msgid "Move left"
+msgid "Scroll left"
+msgstr "Рухацца налева"
+
+#: engines/sherlock/metaengine.cpp:584
+#, fuzzy
+#| msgid "Move right"
+msgid "Scroll right"
+msgstr "Рухацца направа"
+
 #: engines/sherlock/metaengine.cpp:649 engines/sherlock/metaengine.cpp:938
 #, fuzzy
 #| msgid "Select Group by"
@@ -16623,35 +16621,35 @@ msgstr "Вярнуцца да папярэдняе тэчкі"
 msgid "The \"sky.cpt\" engine data file has an incorrect size."
 msgstr "Рухавіковы файл „sky.cpt“ мае няправільны памер."
 
-#: engines/sky/metaengine.cpp:93
+#: engines/sky/metaengine.cpp:94
 msgid "Walk / Look / Talk"
 msgstr "Ісьці / Глядзець / Гаварыць"
 
-#: engines/sky/metaengine.cpp:111
+#: engines/sky/metaengine.cpp:112
 msgid "Skip / Close"
 msgstr "Прапусьціць / Закрыць"
 
-#: engines/sky/metaengine.cpp:119
+#: engines/sky/metaengine.cpp:120
 msgid "Open control panel"
 msgstr "Адкрыць панэль кіраваньня"
 
-#: engines/sky/metaengine.cpp:140
+#: engines/sky/metaengine.cpp:141
 #, fuzzy
 #| msgid "Toggle really fast mode"
 msgid "Toggle really fast mode"
 msgstr "Перамыканьне дужа хуткага рэжыму"
 
-#: engines/sky/metaengine.cpp:160
+#: engines/sky/metaengine.cpp:161
 msgid "Floppy intro"
 msgstr "Дыскетны ўступ"
 
-#: engines/sky/metaengine.cpp:161
+#: engines/sky/metaengine.cpp:162
 msgid "Use the floppy version's intro (CD version only)"
 msgstr ""
 "Выкарыстоўваць уступ з вэрсіі гнуткіх дыскаў (толькі для вэрсіі кампактных "
 "дыскаў)"
 
-#: engines/sky/metaengine.cpp:241
+#: engines/sky/metaengine.cpp:242
 msgid "WARNING: Deleting the autosave slot is not supported by this engine"
 msgstr "УВАГА: Гэты рухавік не падтрымлівае выдаленьня слоту аўтазахову"
 
@@ -20537,6 +20535,31 @@ msgid ""
 "solved.  These puzzles may alternatively be solved using subtitles, if "
 "supported. Continue launching game?"
 msgstr ""
+
+#, fuzzy
+#~| msgid "Look at"
+#~ msgid "Perform action"
+#~ msgstr "Глядзець на"
+
+#, fuzzy
+#~| msgid "Next action"
+#~ msgid "Next action / Cancel"
+#~ msgstr "Наступная дзея"
+
+#, fuzzy
+#~| msgid "Scroll list up"
+#~ msgid "Scroll to the left edge"
+#~ msgstr "Прагартаць сьпіс угару"
+
+#, fuzzy
+#~| msgid "Move left"
+#~ msgid "Scroll to the right edge"
+#~ msgstr "Рухацца налева"
+
+#, fuzzy
+#~| msgid "Skip cutscene"
+#~ msgid "Skip cutscene / Cancel action / Menu"
+#~ msgstr "Прапусьціць сцэнку"
 
 #, fuzzy
 #~| msgid "Change game options"

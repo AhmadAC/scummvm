@@ -72,6 +72,7 @@ static const PlainGameDescriptor nancyGames[] = {
 #define NANCY5_GUIOPTIONS GUIO4(GAMEOPTION_PLAYER_SPEECH, GAMEOPTION_CHARACTER_SPEECH, GAMEOPTION_FIX_SOFTLOCKS, GAMEOPTION_ORIGINAL_SAVELOAD)
 #define NANCY6_7_GUIOPTIONS GUIO3(GAMEOPTION_AUTO_MOVE, GAMEOPTION_FIX_SOFTLOCKS, GAMEOPTION_ORIGINAL_SAVELOAD)
 #define NANCY_GUIOPTIONS GUIO2(GAMEOPTION_AUTO_MOVE, GAMEOPTION_ORIGINAL_SAVELOAD)
+#define NANCY_BONUS_GUIOPTIONS GUIO3(GAMEOPTION_AUTO_MOVE, GAMEOPTION_ORIGINAL_SAVELOAD, GAMEOPTION_BONUS_EDITION)
 
 static const ADGameDescription gameDescriptions[] = {
 	{ // MD5 by fracturehill
@@ -588,7 +589,7 @@ static const ADGameDescription gameDescriptions[] = {
 		},
 		Common::EN_ANY,
 		Common::kPlatformWindows,
-		ADGF_TESTING | ADGF_DROPPLATFORM,
+		ADGF_DROPPLATFORM,
 		NANCY_GUIOPTIONS
 	},
 	{
@@ -602,7 +603,7 @@ static const ADGameDescription gameDescriptions[] = {
 		},
 		Common::EN_ANY,
 		Common::kPlatformWindows,
-		ADGF_TESTING | ADGF_DROPPLATFORM,
+		ADGF_DROPPLATFORM,
 		NANCY_GUIOPTIONS
 	},
 	{ // v1.01, MD5 by eientei95
@@ -616,7 +617,7 @@ static const ADGameDescription gameDescriptions[] = {
 		},
 		Common::EN_ANY,
 		Common::kPlatformWindows,
-		ADGF_TESTING | ADGF_DROPPLATFORM,
+		ADGF_DROPPLATFORM,
 		NANCY_GUIOPTIONS
 	},
 	{ // v1.01 from Nancy Drew: Ultimate Dare, MD5 by eientei95
@@ -629,7 +630,7 @@ static const ADGameDescription gameDescriptions[] = {
 		},
 		Common::EN_ANY,
 		Common::kPlatformWindows,
-		ADGF_TESTING | ADGF_DROPPLATFORM,
+		ADGF_DROPPLATFORM,
 		NANCY_GUIOPTIONS
 	},
 	{	// MD5 by BacchusEmperor
@@ -641,7 +642,7 @@ static const ADGameDescription gameDescriptions[] = {
 		},
 		Common::RU_RUS,
 		Common::kPlatformWindows,
-		ADGF_TESTING | ADGF_DROPPLATFORM,
+		ADGF_DROPPLATFORM,
 		NANCY_GUIOPTIONS
 	},
 	{	// MD5 by bluegr
@@ -655,7 +656,7 @@ static const ADGameDescription gameDescriptions[] = {
 		},
 		Common::RU_RUS,
 		Common::kPlatformWindows,
-		ADGF_TESTING | ADGF_DROPPLATFORM,
+		ADGF_DROPPLATFORM,
 		NANCY_GUIOPTIONS
 	},
 	{
@@ -667,7 +668,7 @@ static const ADGameDescription gameDescriptions[] = {
 		},
 		Common::EN_ANY,
 		Common::kPlatformWindows,
-		ADGF_TESTING | ADGF_DROPPLATFORM,
+		ADGF_DROPPLATFORM,
 		NANCY_GUIOPTIONS
 	},
 	{	// French Steam version from cedricl31 in bug #17426
@@ -679,7 +680,7 @@ static const ADGameDescription gameDescriptions[] = {
 		},
 		Common::FR_FRA,
 		Common::kPlatformWindows,
-		ADGF_TESTING | ADGF_DROPPLATFORM,
+		ADGF_DROPPLATFORM,
 		NANCY_GUIOPTIONS
 	},
 	{
@@ -693,7 +694,7 @@ static const ADGameDescription gameDescriptions[] = {
 		},
 		Common::EN_ANY,
 		Common::kPlatformWindows,
-		ADGF_TESTING | ADGF_DROPPLATFORM,
+		ADGF_DROPPLATFORM,
 		NANCY_GUIOPTIONS
 	},
 	{	// MD5 by BacchusEmperor
@@ -705,7 +706,7 @@ static const ADGameDescription gameDescriptions[] = {
 		},
 		Common::RU_RUS,
 		Common::kPlatformWindows,
-		ADGF_TESTING | ADGF_DROPPLATFORM,
+		ADGF_DROPPLATFORM,
 		NANCY_GUIOPTIONS
 	},
 	{ // MD5 by bluegr
@@ -713,7 +714,7 @@ static const ADGameDescription gameDescriptions[] = {
 		AD_ENTRY1s("ciftree.dat", "b71cc174ce0481be835360395864eeb1", 43101199),
 		Common::EN_ANY,
 		Common::kPlatformWindows,
-		ADGF_TESTING | ADGF_DROPPLATFORM,
+		ADGF_DROPPLATFORM,
 		NANCY_GUIOPTIONS
 	},
 	{ // MD5 by tunnelsociety from bug #17000
@@ -721,7 +722,7 @@ static const ADGameDescription gameDescriptions[] = {
 		AD_ENTRY1s("ciftree.dat", "816db22b5c4d5211336b742fee8ea080", 45822011),
 		Common::FR_FRA,
 		Common::kPlatformWindows,
-		ADGF_TESTING | ADGF_DROPPLATFORM,
+		ADGF_DROPPLATFORM,
 		NANCY_GUIOPTIONS
 	},
 	{ // MD5 by BacchusEmperor
@@ -729,7 +730,7 @@ static const ADGameDescription gameDescriptions[] = {
 		AD_ENTRY1s("ciftree.dat", "e8c66d9f9569bf35bf77ca5bdfd8423f", 40988114),
 		Common::RU_RUS,
 		Common::kPlatformWindows,
-		ADGF_TESTING | ADGF_DROPPLATFORM,
+		ADGF_DROPPLATFORM,
 		NANCY_GUIOPTIONS
 	},
 	{ // MD5 by bluegr
@@ -737,7 +738,7 @@ static const ADGameDescription gameDescriptions[] = {
 		AD_ENTRY1s("ciftree.dat", "9d39bd2ff549c83a8300fae70e057593", 58580545),
 		Common::EN_ANY,
 		Common::kPlatformWindows,
-		ADGF_TESTING | ADGF_DROPPLATFORM,
+		ADGF_DROPPLATFORM,
 		NANCY_GUIOPTIONS
 	},
 	{ // MD5 by owow126 from bug #17262 - version from Big Fish Games
@@ -745,7 +746,7 @@ static const ADGameDescription gameDescriptions[] = {
 		AD_ENTRY1s("ciftree.dat", "c8eb114bff0b700c3ab805f02a2f0d0f", 58578828),
 		Common::EN_ANY,
 		Common::kPlatformWindows,
-		ADGF_TESTING | ADGF_DROPPLATFORM,
+		ADGF_DROPPLATFORM,
 		NANCY_GUIOPTIONS
 	},
 	{ // MD5 by webangel3 from bug #17397
@@ -753,7 +754,7 @@ static const ADGameDescription gameDescriptions[] = {
 		AD_ENTRY1s("ciftree.dat", "9d39bd2ff549c83a8300fae70e057593", 58580611),
 		Common::EN_ANY,
 		Common::kPlatformWindows,
-		ADGF_TESTING | ADGF_DROPPLATFORM,
+		ADGF_DROPPLATFORM,
 		NANCY_GUIOPTIONS
 	},
 	{ // MD5 by BacchusEmperor from bug #17316
@@ -761,7 +762,7 @@ static const ADGameDescription gameDescriptions[] = {
 		AD_ENTRY1s("ciftree.dat", "7d79b72e58d942f2fce00e90fb9b5dc3", 72327850),
 		Common::RU_RUS,
 		Common::kPlatformWindows,
-		ADGF_TESTING | ADGF_DROPPLATFORM,
+		ADGF_DROPPLATFORM,
 		NANCY_GUIOPTIONS
 	},
 	{ // MD5 by bluegr
@@ -769,7 +770,7 @@ static const ADGameDescription gameDescriptions[] = {
 		AD_ENTRY1s("ciftree.dat", "731ae1a9e194757c6d23fda799142bd7", 44679840),
 		Common::EN_ANY,
 		Common::kPlatformWindows,
-		ADGF_TESTING | ADGF_DROPPLATFORM,
+		ADGF_DROPPLATFORM,
 		NANCY_GUIOPTIONS
 	},
 	{ // MD5 by BacchusEmperor from bug #17317
@@ -777,7 +778,7 @@ static const ADGameDescription gameDescriptions[] = {
 		AD_ENTRY1s("ciftree.dat", "e0743aa7285852d10e95ca2480260e59", 48288815),
 		Common::RU_RUS,
 		Common::kPlatformWindows,
-		ADGF_TESTING | ADGF_DROPPLATFORM,
+		ADGF_DROPPLATFORM,
 		NANCY_GUIOPTIONS
 	},
 	{ // MD5 by bluegr
@@ -785,7 +786,7 @@ static const ADGameDescription gameDescriptions[] = {
 		AD_ENTRY1s("ciftree.dat", "9c5af8a00225a528fe03f52d3664740d", 38659635),
 		Common::EN_ANY,
 		Common::kPlatformWindows,
-		ADGF_TESTING | ADGF_DROPPLATFORM,
+		ADGF_DROPPLATFORM,
 		NANCY_GUIOPTIONS
 	},
 	{ // MD5 by bluegr
@@ -799,7 +800,7 @@ static const ADGameDescription gameDescriptions[] = {
 		},
 		Common::EN_ANY,
 		Common::kPlatformWindows,
-		ADGF_TESTING | ADGF_DROPPLATFORM,
+		ADGF_DROPPLATFORM,
 		NANCY_GUIOPTIONS
 	},
 	{ // MD5 by BacchusEmperor from bug #17318
@@ -807,7 +808,7 @@ static const ADGameDescription gameDescriptions[] = {
 		AD_ENTRY1s("ciftree.dat", "981b1d2c25be2de48cd09d42329acd1f", 90838797),
 		Common::RU_RUS,
 		Common::kPlatformWindows,
-		ADGF_TESTING | ADGF_DROPPLATFORM,
+		ADGF_DROPPLATFORM,
 		NANCY_GUIOPTIONS
 	},
 	{ // MD5 by bluegr
@@ -815,7 +816,7 @@ static const ADGameDescription gameDescriptions[] = {
 		AD_ENTRY1s("ciftree.dat", "4014eba84276281456cdba1fa9c03389", 45713842),
 		Common::EN_ANY,
 		Common::kPlatformWindows,
-		ADGF_UNSTABLE | ADGF_DROPPLATFORM,
+		ADGF_TESTING | ADGF_DROPPLATFORM,
 		NANCY_GUIOPTIONS
 	},
 	{ // MD5 by eientei95
@@ -831,7 +832,7 @@ static const ADGameDescription gameDescriptions[] = {
 		AD_ENTRY1s("ciftree.dat", "039950bfb8d1d614727ace5359ba6e20", 55775218),
 		Common::EN_ANY,
 		Common::kPlatformWindows,
-		ADGF_UNSTABLE | ADGF_DROPPLATFORM,
+		ADGF_TESTING | ADGF_DROPPLATFORM,
 		NANCY_GUIOPTIONS
 	},
 	{ // MD5 by bluegr
@@ -839,7 +840,7 @@ static const ADGameDescription gameDescriptions[] = {
 		AD_ENTRY1s("ciftree.dat", "f414a802b64d3a9e28ba8e69e953a2b8", 50123969),
 		Common::EN_ANY,
 		Common::kPlatformWindows,
-		ADGF_UNSTABLE | ADGF_DROPPLATFORM,
+		ADGF_TESTING | ADGF_DROPPLATFORM,
 		NANCY_GUIOPTIONS
 	},
 	{ // MD5 by bluegr
@@ -888,7 +889,7 @@ static const ADGameDescription gameDescriptions[] = {
 		Common::EN_ANY,
 		Common::kPlatformWindows,
 		ADGF_UNSTABLE | ADGF_DROPPLATFORM,
-		NANCY_GUIOPTIONS
+		NANCY_BONUS_GUIOPTIONS
 	},
 	{ // MD5 by bluegr
 		"nancy1new", nullptr,
@@ -912,7 +913,7 @@ static const ADGameDescription gameDescriptions[] = {
 		Common::EN_ANY,
 		Common::kPlatformWindows,
 		ADGF_UNSTABLE | ADGF_DROPPLATFORM,
-		NANCY_GUIOPTIONS
+		NANCY_BONUS_GUIOPTIONS
 	},
 	{ // MD5 by bluegr
 		"nancy24", nullptr,
@@ -920,7 +921,7 @@ static const ADGameDescription gameDescriptions[] = {
 		Common::EN_ANY,
 		Common::kPlatformWindows,
 		ADGF_UNSTABLE | ADGF_DROPPLATFORM,
-		NANCY_GUIOPTIONS
+		NANCY_BONUS_GUIOPTIONS
 	},
 	{ // MD5 by bluegr
 		"nancy25", nullptr,
@@ -928,7 +929,7 @@ static const ADGameDescription gameDescriptions[] = {
 		Common::EN_ANY,
 		Common::kPlatformWindows,
 		ADGF_UNSTABLE | ADGF_DROPPLATFORM,
-		NANCY_GUIOPTIONS
+		NANCY_BONUS_GUIOPTIONS
 	},
 	{ // MD5 by bluegr
 		"nancy26", nullptr,
@@ -936,7 +937,7 @@ static const ADGameDescription gameDescriptions[] = {
 		Common::EN_ANY,
 		Common::kPlatformWindows,
 		ADGF_UNSTABLE | ADGF_DROPPLATFORM,
-		NANCY_GUIOPTIONS
+		NANCY_BONUS_GUIOPTIONS
 	},
 	{ // MD5 by bluegr
 		"nancy27", nullptr,
@@ -944,7 +945,7 @@ static const ADGameDescription gameDescriptions[] = {
 		Common::EN_ANY,
 		Common::kPlatformWindows,
 		ADGF_UNSTABLE | ADGF_DROPPLATFORM,
-		NANCY_GUIOPTIONS
+		NANCY_BONUS_GUIOPTIONS
 	},
 	{ // MD5 by bluegr
 		"nancy28", nullptr,
@@ -952,7 +953,7 @@ static const ADGameDescription gameDescriptions[] = {
 		Common::EN_ANY,
 		Common::kPlatformWindows,
 		ADGF_UNSTABLE | ADGF_DROPPLATFORM,
-		NANCY_GUIOPTIONS
+		NANCY_BONUS_GUIOPTIONS
 	},
 	{ // MD5 by bluegr
 		"nancy29", nullptr,
@@ -960,7 +961,7 @@ static const ADGameDescription gameDescriptions[] = {
 		Common::EN_ANY,
 		Common::kPlatformWindows,
 		ADGF_UNSTABLE | ADGF_DROPPLATFORM,
-		NANCY_GUIOPTIONS
+		NANCY_BONUS_GUIOPTIONS
 	},
 	{ // MD5 by bluegr
 		"nancy30", nullptr,
@@ -968,7 +969,7 @@ static const ADGameDescription gameDescriptions[] = {
 		Common::EN_ANY,
 		Common::kPlatformWindows,
 		ADGF_UNSTABLE | ADGF_DROPPLATFORM,
-		NANCY_GUIOPTIONS
+		NANCY_BONUS_GUIOPTIONS
 	},
 	{ // MD5 by bluegr
 		"nancy31", nullptr,
@@ -976,7 +977,7 @@ static const ADGameDescription gameDescriptions[] = {
 		Common::EN_ANY,
 		Common::kPlatformWindows,
 		ADGF_UNSTABLE | ADGF_DROPPLATFORM,
-		NANCY_GUIOPTIONS
+		NANCY_BONUS_GUIOPTIONS
 	},
 	{ // MD5 by bluegr. The game has no ciftree, only loose .cif files
 		"nancy32", nullptr,
@@ -984,7 +985,7 @@ static const ADGameDescription gameDescriptions[] = {
 		Common::EN_ANY,
 		Common::kPlatformWindows,
 		ADGF_UNSTABLE | ADGF_DROPPLATFORM,
-		NANCY_GUIOPTIONS
+		NANCY_BONUS_GUIOPTIONS
 	},
 
 	// Do not delete

@@ -39,7 +39,7 @@ void StaticPhase::setCommand(Command *command) {
 	_command.reset(command);
 
 	if (command)
-		command->_field_3C = 0;
+		command->_freeWithQueue = 0;
 }
 
 // Phase_ctor (432180)
@@ -121,7 +121,8 @@ void Movement::draw(bool flipFlag, int angle, double scale, int mode) {
 	if (flipFlag || angle)
 		return;
 
-	if (scale == 1.0) {
+	// dobrynya (433550) draws the movements at their size
+	if (scale == 1.0 || !g_ngi->_game->scalesAnimations()) {
 		bitmap->putDib(x, y, _curPhase->getPaletteData(), _curPhase->getAlpha());
 		return;
 	}
