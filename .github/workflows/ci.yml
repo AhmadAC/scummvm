@@ -1,193 +1,107 @@
-name: Android Build
+name: Build phone app
 
 on:
-  push:
-    branches: [ master ]
   workflow_dispatch:
     inputs:
-      engines:
-        description: "Engines to build: 'all', or a single engine id such as mtropolis"
-        required: false
-        default: "all"
-
-env:
-  NDK_VERSION: "23.2.8568313"
-  PLATFORM: "android-35"
-  BUILD_TOOLS: "35.0.0"
-  OBOE_VERSION: "1.9.0"
+      platform:
+        description: Which app to build
+        type: choice
+        options:
+          - android
+          - ios
+        default: android
 
 jobs:
   android:
-    name: Android (arm64-v8a)
+    name: Android APK
+    if: inputs.platform == 'android'
     runs-on: ubuntu-24.04
-    timeout-minutes: 180
-
+    timeout-minutes: 350
     steps:
-      - name: Checkout
-        uses: actions/checkout@v4
+      - uses: actions/checkout@v4
 
-      - name: Set up JDK 17
-        uses: actions/setup-java@v4
+      - uses: actions/setup-java@v4
         with:
           distribution: temurin
-          java-version: "17"
+          java-version: '21'
 
-      - name: Install NDK and platform (preinstalled SDK)
+      - name: Add debug logging
+        run: python3 .github/debuglog/patch.py android
+
+      - name: Install Android NDK
         run: |
-          SDK_ROOT="${ANDROID_HOME:-${ANDROID_SDK_ROOT:-/usr/local/lib/android/sdk}}"
-          SDKMANAGER="$(command -v sdkmanager || find "$SDK_ROOT/cmdline-tools" -name sdkmanager -type f | head -n 1)"
-          if [ -z "$SDKMANAGER" ]; then
-            echo "sdkmanager not found under $SDK_ROOT" >&2
-            exit 1
-          fi
-          echo "Using SDK root: $SDK_ROOT"
-          echo "Using sdkmanager: $SDKMANAGER"
-          yes | "$SDKMANAGER" --sdk_root="$SDK_ROOT" --licenses > /dev/null || true
-          "$SDKMANAGER" --sdk_root="$SDK_ROOT" \
-            "platform-tools" \
-            "platforms;${PLATFORM}" \
-            "build-tools;${BUILD_TOOLS}" \
-            "ndk;${NDK_VERSION}"
-
-          NDK_ROOT="${SDK_ROOT}/ndk/${NDK_VERSION}"
-          TOOLCHAIN="${NDK_ROOT}/toolchains/llvm/prebuilt/linux-x86_64"
-          BTOOLS="${SDK_ROOT}/build-tools/${BUILD_TOOLS}"
-
-          echo "ANDROID_HOME=${SDK_ROOT}" >> "$GITHUB_ENV"
-          echo "ANDROID_SDK_ROOT=${SDK_ROOT}" >> "$GITHUB_ENV"
-          echo "ANDROID_NDK_ROOT=${NDK_ROOT}" >> "$GITHUB_ENV"
-          echo "ANDROID_NDK_HOME=${NDK_ROOT}" >> "$GITHUB_ENV"
-          echo "ANDROID_NDK=${NDK_ROOT}" >> "$GITHUB_ENV"
-          echo "ANDROID_TOOLCHAIN=${TOOLCHAIN}" >> "$GITHUB_ENV"
-          echo "ANDROID_SDK_BTOOLS=${BTOOLS}" >> "$GITHUB_ENV"
-          echo "ANDROID_SDK_BTOOLS_VERSION=${BUILD_TOOLS}" >> "$GITHUB_ENV"
-          echo "HOST_TAG=linux-x86_64" >> "$GITHUB_ENV"
-          echo "LC_ALL=C" >> "$GITHUB_ENV"
-
-          echo "${TOOLCHAIN}/bin" >> "$GITHUB_PATH"
-          echo "${NDK_ROOT}" >> "$GITHUB_PATH"
-          echo "${BTOOLS}" >> "$GITHUB_PATH"
-          echo "${SDK_ROOT}/platform-tools" >> "$GITHUB_PATH"
-
-      - name: Install build dependencies
-        run: |
-          sudo apt-get update
-          sudo apt-get install -y make m4 nasm pkg-config zip unzip cmake ninja-build
-
-      - name: Build and install Oboe into the NDK sysroot
-        run: |
-          set -e
-          SYSROOT="${ANDROID_TOOLCHAIN}/sysroot"
-          LIBDIR="${SYSROOT}/usr/lib/aarch64-linux-android"
-
-          git clone --depth 1 --branch "${OBOE_VERSION}" https://github.com/google/oboe.git oboe-src
-          cmake -S oboe-src -B oboe-build -G Ninja \
-            -DCMAKE_TOOLCHAIN_FILE="${ANDROID_NDK_ROOT}/build/cmake/android.toolchain.cmake" \
-            -DANDROID_ABI=arm64-v8a \
-            -DANDROID_PLATFORM=android-21 \
-            -DANDROID_STL=c++_static \
-            -DCMAKE_BUILD_TYPE=Release \
-            -DBUILD_SHARED_LIBS=OFF \
-            -DCMAKE_POSITION_INDEPENDENT_CODE=ON
-          cmake --build oboe-build -j"$(nproc)"
-
-          OBOE_LIB="$(find oboe-build -name 'liboboe.a' | head -n 1)"
-          if [ -z "$OBOE_LIB" ]; then
-            echo "liboboe.a was not produced" >&2
-            exit 1
-          fi
-          echo "Built: $OBOE_LIB"
-
-          sudo mkdir -p "${SYSROOT}/usr/include" "${LIBDIR}"
-          sudo cp -r oboe-src/include/oboe "${SYSROOT}/usr/include/"
-          sudo cp "$OBOE_LIB" "${LIBDIR}/"
-
-          echo "All OpenSLES stubs in the NDK:"
-          find "${SYSROOT}/usr/lib/aarch64-linux-android" -name 'libOpenSLES.so' | sort -V
-          OSL="$(find "${SYSROOT}/usr/lib/aarch64-linux-android" -path '*/21/libOpenSLES.so' | head -n 1)"
-          if [ -z "$OSL" ]; then
-            OSL="$(find "${SYSROOT}/usr/lib/aarch64-linux-android" -name 'libOpenSLES.so' | sort -V | head -n 1)"
-          fi
-          if [ -z "$OSL" ]; then
-            echo "libOpenSLES.so not found anywhere in the NDK sysroot" >&2
-            exit 1
-          fi
-          echo "Using OpenSLES stub: $OSL"
-          sudo cp "$OSL" "${LIBDIR}/libOpenSLES.so"
-
-          ls -l "${LIBDIR}/liboboe.a" "${LIBDIR}/libOpenSLES.so"
-          ls "${SYSROOT}/usr/include/oboe" | head -n 5
+          # configure insists on one exact NDK version, so read it from there
+          NDK=$(grep -oE '\b2[3-9]\.[0-9]+\.[0-9]{7,}\b' configure | head -n1 || true)
+          NDK=${NDK:-23.2.8568313}
+          echo "Using NDK $NDK"
+          yes | "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" --install "ndk;$NDK" >/dev/null
+          echo "ANDROID_SDK_ROOT=$ANDROID_HOME" >> "$GITHUB_ENV"
+          echo "ANDROID_NDK_ROOT=$ANDROID_HOME/ndk/$NDK" >> "$GITHUB_ENV"
 
       - name: Configure
-        run: |
-          set -o pipefail
-          ENGINES="${{ github.event.inputs.engines }}"
-          ENGINE_FLAGS=""
-          if [ -n "$ENGINES" ] && [ "$ENGINES" != "all" ]; then
-            ENGINE_FLAGS="--disable-all-engines --enable-engine=${ENGINES}"
-          fi
-          echo "Engine flags: ${ENGINE_FLAGS:-(default engine set)}"
-          mkdir -p build-android
-          cd build-android
-          # configure puts LIBS after -Wl,-Bstatic, but the NDK only has a shared
-          # libOpenSLES, so switch to dynamic linking just for that library.
-          LIBS="-loboe -Wl,--push-state,-Bdynamic -lOpenSLES -Wl,--pop-state -llog" \
-          ../configure \
-            --host=android-arm64-v8a \
-            --enable-release \
-            --disable-debug \
-            --enable-verbose-build \
-            ${ENGINE_FLAGS} 2>&1 | tee configure-output.txt
-
-      - name: Show configure diagnostics on failure
-        if: failure()
-        run: |
-          echo "===== configure-output.txt (last 80 lines) ====="
-          tail -n 80 build-android/configure-output.txt || true
-          echo "===== config.log (last 120 lines) ====="
-          tail -n 120 build-android/config.log || true
-          echo "===== Environment ====="
-          env | grep -E 'ANDROID|NDK|HOST_TAG|JAVA_HOME' || true
+        run: ./configure --host=android-arm64-v8a || { tail -n 100 config.log; exit 1; }
 
       - name: Build APK
+        run: make -j"$(nproc)" ScummVM-debug.apk
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: ScummVM-android-apk
+          path: ScummVM-debug.apk
+          if-no-files-found: error
+
+  ios:
+    name: iOS IPA (unsigned)
+    if: inputs.platform == 'ios'
+    runs-on: macos-15
+    timeout-minutes: 350
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Add debug logging
+        run: python3 .github/debuglog/patch.py ios
+
+      - name: Download iOS libraries
+        run: |
+          curl -fL -o libs.zip https://downloads.scummvm.org/frs/build/scummvm-ios7-libs-v4.zip
+          unzip -q libs.zip
+          if [ -d scummvm-ios7-libs-v4 ]; then cp -R scummvm-ios7-libs-v4/. .; fi
+
+      - name: Build create_project
+        run: |
+          cd devtools/create_project/xcode
+          xcodebuild -quiet
+
+      - name: Generate Xcode project
+        run: >
+          ./devtools/create_project/xcode/build/Release/create_project .
+          --xcode --ios --use-xcframework --enable-faad --enable-gif --enable-mikmod
+          --enable-vpx --enable-mpc --enable-a52 --disable-taskbar --disable-tts
+
+      - name: Build app
         run: |
           set -o pipefail
-          SYSROOT="${ANDROID_TOOLCHAIN}/sysroot"
-          LIBDIR="${SYSROOT}/usr/lib/aarch64-linux-android"
-          export LIBRARY_PATH="${LIBDIR}:${LIBDIR}/21"
-          echo "LIBRARY_PATH=${LIBRARY_PATH}"
-          cd build-android
-          make -j"$(nproc)" androiddistdebug 2>&1 | tee build-output.txt
+          xcodebuild build -project scummvm.xcodeproj -scheme ScummVM-iOS \
+            -configuration Release -sdk iphoneos -destination 'generic/platform=iOS' \
+            -derivedDataPath dd CODE_SIGN_IDENTITY="" CODE_SIGNING_ALLOWED=NO \
+            STRIP_INSTALLED_PRODUCT=NO COPY_PHASE_STRIP=NO \
+            | awk '$1 !~ /^(export|cd|clang|clang\+\+)$/'
 
-      - name: Show build errors on failure
-        if: failure()
+      - name: Package IPA
         run: |
-          LOG=build-android/build-output.txt
-          echo "===== First errors ====="
-          grep -n -m 20 -E 'error:|undefined reference|undefined symbol|fatal error|unable to find' "$LOG" || true
-          echo "===== Link command flags (object files omitted) ====="
-          LINE="$(grep -n -m1 -E 'unable to find library|undefined reference|undefined symbol' "$LOG" | cut -d: -f1)"
-          if [ -n "$LINE" ]; then
-            START=$((LINE > 6 ? LINE - 6 : 1))
-            sed -n "${START},${LINE}p" "$LOG" | tr ' ' '\n' | grep -v '\.o$' | grep -v '^$' | head -n 150 || true
-          fi
-          echo "===== Last 40 lines (trimmed) ====="
-          tail -n 40 "$LOG" | cut -c1-600 || true
+          APP=$(find dd/Build/Products -maxdepth 2 -name '*.app' | head -n1)
+          test -n "$APP"
+          # make the log visible in the Files app
+          for KEY in UIFileSharingEnabled LSSupportsOpeningDocumentsInPlace; do
+            /usr/libexec/PlistBuddy -c "Set :$KEY true" "$APP/Info.plist" 2>/dev/null ||
+              /usr/libexec/PlistBuddy -c "Add :$KEY bool true" "$APP/Info.plist"
+          done
+          mkdir Payload
+          cp -R "$APP" Payload/
+          zip -qry ScummVM-unsigned.ipa Payload
 
-      - name: Locate APK
-        id: apk
-        run: |
-          APK="$(find build-android -name '*.apk' | head -n 1)"
-          if [ -z "$APK" ]; then
-            echo "No APK produced" >&2
-            exit 1
-          fi
-          echo "path=$APK" >> "$GITHUB_OUTPUT"
-
-      - name: Upload APK
-        uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v4
         with:
-          name: ScummVM-android-arm64
-          path: ${{ steps.apk.outputs.path }}
+          name: ScummVM-ios-ipa
+          path: ScummVM-unsigned.ipa
           if-no-files-found: error
-          retention-days: 30
