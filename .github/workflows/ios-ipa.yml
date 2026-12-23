@@ -5,6 +5,7 @@ on:
   push:
     paths:
       - .github/workflows/ios-ipa.yml
+      - .github/debuglog/**
       - engines/mtropolis/**
 
 permissions:
@@ -21,6 +22,11 @@ jobs:
     steps:
       - name: Checkout
         uses: actions/checkout@v4
+
+      - name: Add debug logging
+        run: |
+          python3 .github/debuglog/patch.py ios
+          grep -n 'debuglog\|DebugLog::' base/main.cpp
 
       - name: Download iOS libraries
         run: |
@@ -44,12 +50,18 @@ jobs:
             -configuration Release -sdk iphoneos -destination 'generic/platform=iOS' \
             -derivedDataPath "$PWD/DerivedData" \
             ARCHS=arm64 CODE_SIGN_IDENTITY="" CODE_SIGNING_REQUIRED=NO CODE_SIGNING_ALLOWED=NO \
+            STRIP_INSTALLED_PRODUCT=NO COPY_PHASE_STRIP=NO \
             | awk '$1 !~ /^(export|cd|clang\+\+)/'
 
       - name: Package IPA
         run: |
           APP=$(find DerivedData/Build/Products/Release-iphoneos -maxdepth 1 -name '*.app' | head -n 1)
           test -n "$APP"
+          # make the debug log visible in the Files app
+          for KEY in UIFileSharingEnabled LSSupportsOpeningDocumentsInPlace; do
+            /usr/libexec/PlistBuddy -c "Set :$KEY true" "$APP/Info.plist" 2>/dev/null ||
+              /usr/libexec/PlistBuddy -c "Add :$KEY bool true" "$APP/Info.plist"
+          done
           mkdir Payload
           cp -R "$APP" Payload/
           zip -qry ScummVM.ipa Payload
