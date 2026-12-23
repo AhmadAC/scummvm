@@ -47,6 +47,8 @@ namespace MTropolis {
 class Runtime;
 class RuntimeObject;
 
+class Modifier;
+
 class MTropolisEngine : public ::Engine, public ISaveUIProvider, public ILoadUIProvider, public IAutoSaveProvider {
 protected:
 	// Engine APIs
@@ -73,7 +75,9 @@ public:
 
 	Common::Error saveGameStream(Common::WriteStream *stream, bool isAutosave) override;
 	bool canSaveAutosaveCurrently() override;
-	bool canSaveGameStateCurrently(Common::U32String *msg = nullptr) override;	
+	bool canSaveGameStateCurrently(Common::U32String *msg = nullptr) override;
+	Common::Error loadGameStream(Common::SeekableReadStream *stream) override;
+	bool canLoadGameStateCurrently(Common::U32String *msg = nullptr) override;
 
 public:
 	void handleEvents();
@@ -86,6 +90,14 @@ private:
 	bool load(ISaveReader *reader, const Common::String &fileName);
 
 	Common::String getUnpromptedSaveFileName(const Common::String &fileName);
+
+	// Muppet Treasure Island: "save anywhere" support for the ScummVM menu.
+	// Stores the game's global progress variables and the current screen.
+	bool isMTI() const;
+	bool getMTIStateVars(Common::Array<Modifier *> &vars) const;
+	Common::Error saveMTIState(Common::WriteStream *stream);
+	Common::Error loadMTIState(Common::ReadStream *stream, uint32 saveFileVersion);
+	static const uint kMTIStateSignature = 0x4d544953;	// MTIS
 
 	static const uint kCurrentSaveFileVersion = 2;
 	static const uint kEarliestSupportedSaveFileVersion = 2;

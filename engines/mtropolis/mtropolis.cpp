@@ -333,8 +333,19 @@ Common::Error MTropolisEngine::run() {
 	}
 
 
+	// A slot picked in the launcher is loaded once the first screen is up
+	int startupSlot = -1;
+	if (isMTI() && ConfMan.hasKey("save_slot"))
+		startupSlot = ConfMan.getInt("save_slot");
+
 	while (!shouldQuit()) {
 		handleEvents();
+
+		if (startupSlot >= 0 && canLoadGameStateCurrently()) {
+			if (loadGameState(startupSlot).getCode() != Common::kNoError)
+				warning("Failed to load save slot %i", startupSlot);
+			startupSlot = -1;
+		}
 
 		if (!_runtime->runFrame())
 			break;
@@ -359,6 +370,8 @@ bool MTropolisEngine::hasFeature(EngineFeature f) const {
 	case kSupportsReturnToLauncher:
 	case kSupportsSavingDuringRuntime:
 		return true;
+	case kSupportsLoadingDuringRuntime:
+		return isMTI();
 	default:
 		return false;
 	};

@@ -2483,6 +2483,7 @@ public:
 
 	Common::SharedPtr<Modifier> resolveAlias(uint32 aliasID) const;
 	Common::SharedPtr<Modifier> findGlobalVarWithName(const Common::String &name) const;
+	const Common::Array<Common::SharedPtr<Modifier> > &getGlobalModifiers() const { return _globalModifiers.getModifiers(); }
 	void materializeGlobalVariables(Runtime *runtime, ObjectLinkingScope *scope);
 
 	const ProjectPresentationSettings &getPresentationSettings() const;
