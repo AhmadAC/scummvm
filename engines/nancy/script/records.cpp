@@ -1345,6 +1345,27 @@ void OverrideRecord::readTable(int tableIndex) {
 	}
 }
 
+// The picture stories of the Dossier games (ARx.ActionPanel) play along a
+// timeline. A skipped one runs to the end of it, as the skip button of
+// Dossier2's does.
+bool OverrideRecord::isSkippable() const {
+	const GameType gameType = g_nancy->getGameType();
+	if ((gameType != kGameTypeNancyDossier1 && gameType != kGameTypeNancyDossier2) ||
+			!isActive() || !hasStarted() || isDone() || isStreamPaused()) {
+		return false;
+	}
+
+	lua_State *L = getLua();
+	OverrideRecord *record = const_cast<OverrideRecord *>(this);
+	record->pushStoredValue("objList");
+	record->pushStoredValue("length");
+	record->pushStoredValue("cTime");
+	const bool isPanel = lua_istable(L, -3) && lua_isnumber(L, -2) && lua_isnumber(L, -1);
+	const bool isPlaying = isPanel && lua_tonumber(L, -1) < lua_tonumber(L, -2);
+	lua_pop(L, 3);
+	return isPlaying;
+}
+
 bool OverrideRecord::hasMessagingName(const Common::String &name) {
 	const NancyEngine::MessagingNameMap &names = g_nancy->_messagingNames;
 	NancyEngine::MessagingNameMap::const_iterator it = names.find(name);
@@ -2972,6 +2993,7 @@ bool SoundRecord::prepareReset() {
 // phone stops when the call starts
 void SoundRecord::onDie() {
 	clearCaption();
+	Record::onDie();
 }
 
 void SoundRecord::clearCaption() {
@@ -3798,7 +3820,7 @@ bool MovieRecord::setField(const Common::String &key) {
 	} else if (key == "visible") {
 		_isVisible = lua_toboolean(L, 3) != 0;
 	} else if (key == "frame") {
-		_player.goToFrame(clipFrame(luaL_checkint(L, 3)));
+		_player.seekInRange(clipFrame(luaL_checkint(L, 3)));
 		drawFrame();
 	} else {
 		return false;
