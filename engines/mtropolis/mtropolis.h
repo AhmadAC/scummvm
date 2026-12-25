@@ -91,6 +91,8 @@ private:
 	bool load(ISaveReader *reader, const Common::String &fileName);
 	Common::Error writeSaveFile(const Common::String &fileName, const Common::String &desc, bool compress, bool isAutosave);
 
+	void removeBrokenSaves();
+
 	Common::String getUnpromptedSaveFileName(const Common::String &fileName);
 
 	// Muppet Treasure Island: "save anywhere" support for the ScummVM menu.

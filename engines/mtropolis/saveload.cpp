@@ -210,6 +210,28 @@ bool MTropolisEngine::load(ISaveReader *reader, const Common::String &saveFileNa
 	return true;
 }
 
+void MTropolisEngine::removeBrokenSaves() {
+	const Common::StringArray fileNames = _saveFileMan->listSavefiles(_targetName + ".*");
+
+	for (const Common::String &fileName : fileNames) {
+		Common::ScopedPtr<Common::InSaveFile> in(_saveFileMan->openForLoading(fileName));
+
+		// Leave files that can't be opened alone, they may only be temporarily unavailable
+		if (!in)
+			continue;
+
+		const uint32 signature = in->readUint32BE();
+		in->readUint32BE();	// Version, so that headerless stubs count as broken
+		const bool broken = in->eos() || in->err() || signature != kSavegameSignature;
+		in.reset();
+
+		if (broken) {
+			warning("Removing broken save file '%s'", fileName.c_str());
+			_saveFileMan->removeSavefile(fileName);
+		}
+	}
+}
+
 Common::String MTropolisEngine::getUnpromptedSaveFileName(const Common::String &fileName) {
 	return _targetName + "." + toCaseInsensitive(fileName);
 }

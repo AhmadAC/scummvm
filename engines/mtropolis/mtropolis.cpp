@@ -333,6 +333,8 @@ Common::Error MTropolisEngine::run() {
 	}
 
 
+	removeBrokenSaves();
+
 	// A slot picked in the launcher is loaded once the first screen is up
 	int startupSlot = -1;
 	if (isMTI() && ConfMan.hasKey("save_slot"))
