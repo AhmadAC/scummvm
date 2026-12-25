@@ -275,7 +275,9 @@ public:
 			break;
 		}
 
-		assert(newPos >= 0);
+		// Empty or truncated files can make callers seek before the start
+		if (newPos < 0)
+			return false;
 
 		if ((uint32)newPos < _pos) {
 			// To search backward, we have to restart the whole decompression

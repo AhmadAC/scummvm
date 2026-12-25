@@ -19,6 +19,7 @@
  *
  */
 
+#include "common/memstream.h"
 #include "common/savefile.h"
 #include "common/system.h"
 #include "common/translation.h"
@@ -92,20 +93,40 @@ bool MTropolisEngine::promptSave(ISaveWriter *writer, const Graphics::Surface *s
 }
 
 bool MTropolisEngine::save(ISaveWriter *writer, const Graphics::Surface *screenshotOverride, const Common::String &saveFileName, const Common::String &desc) {
-
-	Common::SharedPtr<Common::OutSaveFile> out(_saveFileMan->openForSaving(saveFileName, false));
-
 	ISaveWriter *oldWriter = _saveWriter;
 
 	_saveWriter = writer;
 
-	saveGameStream(out.get(), false);
+	Common::Error result = writeSaveFile(saveFileName, desc, false, false);
 
 	_saveWriter = oldWriter;
 
-	getMetaEngine()->appendExtendedSave(out.get(), getTotalPlayTime(), desc, false);
+	return result.getCode() == Common::kNoError;
+}
 
-	return true;
+Common::Error MTropolisEngine::saveGameState(int slot, const Common::String &desc, bool isAutosave) {
+	return writeSaveFile(getSaveStateName(slot), desc, true, isAutosave);
+}
+
+Common::Error MTropolisEngine::writeSaveFile(const Common::String &fileName, const Common::String &desc, bool compress, bool isAutosave) {
+	// Serialize to memory first, so a failed save doesn't truncate an existing file
+	Common::MemoryWriteStreamDynamic buffer(DisposeAfterUse::YES);
+
+	Common::Error result = saveGameStream(&buffer, isAutosave);
+	if (result.getCode() != Common::kNoError) {
+		warning("Failed to save '%s': %s", fileName.c_str(), result.getDesc().c_str());
+		return result;
+	}
+
+	Common::ScopedPtr<Common::OutSaveFile> out(_saveFileMan->openForSaving(fileName, compress));
+	if (!out)
+		return Common::kWritingFailed;
+
+	out->write(buffer.getData(), buffer.size());
+	getMetaEngine()->appendExtendedSave(out.get(), getTotalPlayTime(), desc, isAutosave);
+	out->finalize();
+
+	return out->err() ? Common::kWritingFailed : Common::kNoError;
 }
 
 bool MTropolisEngine::namedSave(ISaveWriter *writer, const Graphics::Surface *screenshotOverride, const Common::String &fileName) {

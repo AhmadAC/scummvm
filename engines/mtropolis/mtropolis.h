@@ -73,6 +73,7 @@ public:
 
 	const Graphics::Surface *getSavegameScreenshot() const;
 
+	Common::Error saveGameState(int slot, const Common::String &desc, bool isAutosave = false) override;
 	Common::Error saveGameStream(Common::WriteStream *stream, bool isAutosave) override;
 	bool canSaveAutosaveCurrently() override;
 	bool canSaveGameStateCurrently(Common::U32String *msg = nullptr) override;
@@ -88,6 +89,7 @@ protected:
 private:
 	bool save(ISaveWriter *writer, const Graphics::Surface *screenshotOverride, const Common::String &fileName, const Common::String &desc);
 	bool load(ISaveReader *reader, const Common::String &fileName);
+	Common::Error writeSaveFile(const Common::String &fileName, const Common::String &desc, bool compress, bool isAutosave);
 
 	Common::String getUnpromptedSaveFileName(const Common::String &fileName);
 
